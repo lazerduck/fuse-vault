@@ -14,6 +14,10 @@ target_compile_definitions(fido_adapter_peer PRIVATE FV_USB_MSC=1 FV_DEVICE_UI=1
 target_compile_options(fido_adapter_peer PRIVATE -UNDEBUG)
 target_link_libraries(fido_adapter_peer PRIVATE fv_fido_engine fv_fido_transport fido_test_platform OpenSSL::Crypto fv_ui)
 add_test(NAME fido_firmware_adapter COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_adapter_reference_tests.py $<TARGET_FILE:fido_adapter_peer>)
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+  add_test(NAME bench_passkeys COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/bench_passkeys_tests.py)
+endif()
 set_tests_properties(fido_firmware_adapter PROPERTIES TIMEOUT 60)
 set(fv_fatfs "${FV_ROOT}/third_party/pico_sd/src")
 add_executable(new_vault_tests tests/new_vault_tests.c ${FV_PICO}/device/vault_filesystem.c

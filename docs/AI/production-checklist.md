@@ -2,6 +2,8 @@
 
 > Use the [current threat model](../ThreatModel.md) for agreed security scope. This checklist includes historical milestones and outstanding work; neither a checked item nor an old scope statement establishes the complete current guarantee.
 
+The [26 November board results](../ProductionReadiness.md#power-interruption-results) record the three completed power interruption trials. The [path to production](../ProductionReadiness.md) lists the remaining hardware checks and release priorities.
+
 Development continues with diagnostics enabled. This checklist separates **code
 implemented**, **hardware verified**, and **release configuration**. An unchecked
 item does not mean it blocks the next development step; it means we must not claim

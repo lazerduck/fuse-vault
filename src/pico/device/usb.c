@@ -18,24 +18,42 @@
 #include <inttypes.h>
 static const tusb_desc_device_t device={
     .bLength=sizeof(tusb_desc_device_t),.bDescriptorType=TUSB_DESC_DEVICE,.bcdUSB=0x0200,
+#if FV_USB_DEBUG_CDC
     .bDeviceClass=TUSB_CLASS_MISC,.bDeviceSubClass=MISC_SUBCLASS_COMMON,.bDeviceProtocol=MISC_PROTOCOL_IAD,
-    .bMaxPacketSize0=64,.idVendor=0xcafe,.idProduct=0x4022,.bcdDevice=FV_USB_FIDO?0x0300:FV_USB_MSC?0x0200:0x0100,
-    .iManufacturer=1,.iProduct=2,.iSerialNumber=3,.bNumConfigurations=1};
-static const uint8_t configuration[]={
-#if FV_USB_FIDO
-    TUD_CONFIG_DESCRIPTOR(1,4,0,TUD_CONFIG_DESC_LEN+TUD_CDC_DESC_LEN+TUD_MSC_DESC_LEN+TUD_HID_INOUT_DESC_LEN,0,100),
-    TUD_CDC_DESCRIPTOR(0,0,0x81,8,0x02,0x82,64),
-    TUD_MSC_DESCRIPTOR(2,0,0x03,0x83,64),
-    TUD_HID_INOUT_DESCRIPTOR(3,0,HID_ITF_PROTOCOL_NONE,sizeof(fv_fido_hid_report_descriptor),0x04,0x84,64,5)
-#elif FV_USB_MSC
-    TUD_CONFIG_DESCRIPTOR(1,3,0,TUD_CONFIG_DESC_LEN+TUD_CDC_DESC_LEN+TUD_MSC_DESC_LEN,0,100),
-    TUD_CDC_DESCRIPTOR(0,0,0x81,8,0x02,0x82,64),
-    TUD_MSC_DESCRIPTOR(2,0,0x03,0x83,64)
+    .idProduct=0x4022,
 #else
-    TUD_CONFIG_DESCRIPTOR(1,2,0,TUD_CONFIG_DESC_LEN+TUD_CDC_DESC_LEN,0,100),
-    TUD_CDC_DESCRIPTOR(0,0,0x81,8,0x02,0x82,64)
+    /* Each product interface identifies its own class. */
+    .idProduct=FV_USB_FIDO?0x4023:0x4024,
+#endif
+    .bMaxPacketSize0=64,.idVendor=0xcafe,.bcdDevice=FV_USB_FIDO?0x0300:FV_USB_MSC?0x0200:0x0100,
+    .iManufacturer=1,.iProduct=2,.iSerialNumber=3,.bNumConfigurations=1};
+enum {
+#if FV_USB_DEBUG_CDC
+    ITF_CDC_CONTROL, ITF_CDC_DATA,
+#endif
+#if FV_USB_MSC
+    ITF_MSC,
+#endif
+#if FV_USB_FIDO
+    ITF_FIDO,
+#endif
+    ITF_COUNT
+};
+enum { CONFIG_BYTES = TUD_CONFIG_DESC_LEN + FV_USB_DEBUG_CDC * TUD_CDC_DESC_LEN +
+                      FV_USB_MSC * TUD_MSC_DESC_LEN + FV_USB_FIDO * TUD_HID_INOUT_DESC_LEN };
+static const uint8_t configuration[]={
+    TUD_CONFIG_DESCRIPTOR(1,ITF_COUNT,0,CONFIG_BYTES,0,100),
+#if FV_USB_DEBUG_CDC
+    TUD_CDC_DESCRIPTOR(ITF_CDC_CONTROL,0,0x81,8,0x02,0x82,64),
+#endif
+#if FV_USB_MSC
+    TUD_MSC_DESCRIPTOR(ITF_MSC,0,0x03,0x83,64),
+#endif
+#if FV_USB_FIDO
+    TUD_HID_INOUT_DESCRIPTOR(ITF_FIDO,0,HID_ITF_PROTOCOL_NONE,sizeof(fv_fido_hid_report_descriptor),0x04,0x84,64,5),
 #endif
 };
+_Static_assert(sizeof(configuration)==CONFIG_BYTES,"USB configuration descriptor length mismatch");
 const uint8_t *tud_descriptor_device_cb(void){return (const uint8_t *)&device;}
 const uint8_t *tud_descriptor_configuration_cb(uint8_t i){(void)i;return configuration;}
 const uint16_t *tud_descriptor_string_cb(uint8_t index,uint16_t language) {
@@ -43,13 +61,14 @@ const uint16_t *tud_descriptor_string_cb(uint8_t index,uint16_t language) {
     const char *text;
     if(!index){result[0]=0x0304;result[1]=0x0409;return result;}
     if(index==1)text="Fuse Vault";
-    else if(index==2)text="Fuse Vault SECURITY DEBUG";
+    else if(index==2)text=FV_USB_DEBUG_CDC?"Fuse Vault SECURITY DEBUG":"Fuse Vault";
     else if(index==3){pico_get_unique_board_id_string(serial,sizeof(serial));text=serial;}
     else return NULL;
     size_t n=strlen(text);if(n>32)n=32;
     for(size_t i=0;i<n;i++)result[i+1]=(uint8_t)text[i];
     result[0]=(uint16_t)(0x0300|((n+1)*2));return result;
 }
+#if FV_USB_DEBUG_CDC
 /* One bounded ASCII request / JSON line response at a time. Core0 owns USB;
  * core1 owns all crypto, TRNG, SD and OTP work. No logs interleave replies. */
 char reply[FV_REPLY_BYTES];
@@ -136,3 +155,4 @@ void security_usb_poll(void) {
         command.text[used++]=ch;
     }
 }
+#endif

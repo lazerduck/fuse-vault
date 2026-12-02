@@ -8,7 +8,7 @@ The persistent copy of the VMK remains encrypted in the SD card headers. The unl
 
 The open vault holds the VMK, the derived encryption and authentication keys, and storage state and caches. File transfers also use RAM buffers containing the batches currently being processed.
 
-When FIDO is used, its 128 KiB store image and working secrets are loaded into RAM. FIDO also keeps temporary verification and authorization state. Its lifetime is tied to the same unlocked vault, as described in [FIDO2](FIDO2.md).
+FIDO reads its filesystem from SD on demand. It keeps an eight-sector cache, bounded record buffers, indexes and working secrets in RAM. Temporary verification and authorization state is tied to the unlocked vault. [FIDO storage](FIDO2.md#sd-backed-credential-storage)
 
 The user credential is needed to recover or reverify the VMK. Ongoing file access uses the working keys already in the session.
 
@@ -35,7 +35,7 @@ cancel by itself does not close an unrelated read-only file session.
 
 ## Locking
 
-Locking closes FIDO and clears its image, cached secrets and authorization state. The firmware then explicitly zeroes the vault session structure, including the VMK and working keys. USB transfer cleanup drains outstanding worker activity and clears transfer buffers so an old batch cannot be returned after the session has been invalidated.
+Locking closes FIDO and clears its storage cache, cached secrets and authorization state. The firmware then explicitly zeroes the vault session structure, including the VMK and working keys. USB transfer cleanup drains outstanding worker activity and clears transfer buffers so an old batch cannot be returned after the session has been invalidated.
 
 Locking leaves the encrypted data on the SD card ready for the next successful unlock. Destroying access to that data is the separate enrollment-token operation described in [Setup](Setup.md).
 

@@ -1,6 +1,6 @@
 # Improvements and progress
 
-This collects the changes we intend to make following the review of the current implementation. The first four sections give the intended order of software work. Hardware, enclosure and recovery work follow as separate areas to develop. The linked pages explain the existing behaviour and the design details behind each change. Individual sections distinguish implemented software from remaining design and hardware validation.
+This backlog records feature ideas, design decisions and the work already delivered. For the current release priorities, board checks and evidence needed to ship, see the [path to production](ProductionReadiness.md).
 
 ## 1. Expand enrollment capacity and simplify provisioning
 

@@ -35,6 +35,20 @@ static bool cancellation_locks_session;
 static bool request_ui_owned;
 static uint32_t keepalive_at;
 static fv_fido_journal store;
+#if FV_DEBUG_SCREEN
+/* Worker-owned request type. Only the observed save state crosses cores. */
+static bool registering;
+static atomic_bool registration_saving;
+bool fv_fido_registration_saving(void){return atomic_load(&registration_saving);}
+
+static bool observe_journal_write(void *ctx,size_t offset,const uint8_t *data,size_t length){
+    bool ok=fv_fido_journal_write(ctx,offset,data,length);
+    /* Successful nonempty writes stage encrypted sectors in the SD journal.
+     * The PC can observe the open transaction until commit finishes. */
+    if(registering && ok && length)atomic_store(&registration_saving,true);
+    return ok;
+}
+#endif
 static fv_fido_verification_t verification;
 static bool engine_open,executing,invalidated;
 static char request_label[128];
@@ -108,7 +122,14 @@ static bool verify(void *ctx,const uint8_t *rp){
     fv_fido_unlocked();return fv_fido_verification_use_policy(&verification,now(NULL),rp,(fv_fido_uv_policy)uv_policy);
 }
 static int presence(void *ctx){(void)ctx;return fido_authorized() && ask(false,0)?0:2;}
-static bool commit_disk(void *ctx){(void)ctx;return fido_authorized() && (!executing || !fv_fido_cancelled(NULL)) && fv_fido_journal_commit(&store);}
+static bool commit_disk(void *ctx){
+    (void)ctx;
+    bool ok=fido_authorized() && (!executing || !fv_fido_cancelled(NULL)) && fv_fido_journal_commit(&store);
+#if FV_DEBUG_SCREEN
+    atomic_store(&registration_saving,false);
+#endif
+    return ok;
+}
 static uint8_t retries(void *ctx){
     (void)ctx;fv_device_state state;fv_vault *v=fv_fido_vault();
     if(!fido_authorized() || v->platform->authority.load(v->platform->authority.context,&state) || state.status!=FV_ENROLLMENT_ACTIVE)return 0;
@@ -149,6 +170,9 @@ static bool ensure_engine(void){
             .storage_read=fv_fido_journal_read,.storage_write=fv_fido_journal_write,
             .storage_commit=commit_disk,.storage_reset=fv_fido_journal_reset,.presence=presence,.millis=now,
             .verify_user=verify,.uv_retries=retries,.cancelled=fv_fido_cancelled,.reset_allowed=reset_allowed,.local_authorized=local};
+#if FV_DEBUG_SCREEN
+        ops.storage_write=observe_journal_write;
+#endif
         bool ok=fv_fido_journal_key(&store,key)==0 &&
             fv_fido_engine_open(NULL,key,fv_fido_vault()->config.device_id,&ops);
         fv_ui_wipe(key,sizeof(key));if(!ok)return false;engine_open=true;
@@ -205,7 +229,14 @@ void fv_fido_execute(void){
     if(!hid.rx_size || !label(hid.rx,hid.rx_size)){response[0]=0x12;goto finish;}
     if(!fv_fido_vault()->unlocked && !verify(NULL,NULL)){response[0]=0x2d;goto finish;}
     if(!ensure_engine()){response[0]=0x30;goto finish;}
+#if FV_DEBUG_SCREEN
+    registering=hid.rx[0]==0x01; /* authenticatorMakeCredential */
+#endif
     n=fv_fido_engine_command_channel(hid.active_channel,hid.rx,hid.rx_size,response,sizeof(response));
+#if FV_DEBUG_SCREEN
+    registering=false;
+    atomic_store(&registration_saving,false);
+#endif
  finish:
     /* Never publish private output from an operation whose deadline elapsed.
      * Only credential use counts here; discovery, retry and key-agreement

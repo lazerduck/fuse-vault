@@ -153,6 +153,7 @@ void fv_device_ui_poll(void) {
     fv_tft_poll(ui.framebuffer);
 #endif
 }
+#if FV_USB_DEBUG_CDC
 bool fv_device_ui_command(const char *command, char *out, size_t size) {
 #if FV_DEBUG_BUTTONS
     if (!strcmp(command, "BUTTONS")) {
@@ -169,6 +170,52 @@ bool fv_device_ui_command(const char *command, char *out, size_t size) {
     }
 #endif
 #if FV_DEBUG_SCREEN
+    if (!strcmp(command, "UISTATE")) {
+        /* Lightweight bench polling, including while the worker owns a FIDO
+         * request. Never serialize the credential, key history or framebuffer. */
+        const char *label = ui.fido_modal ? ui.fido_label : "";
+        if (label[strspn(label, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.- ")])
+            label = ""; /* Other printable RP names may include JSON metacharacters. */
+        bool worker_busy = ui.pending || atomic_load(&fv_ui_maintenance);
+        bool registration_saving = false;
+#if FV_USB_FIDO
+        worker_busy |= fv_fido_busy();
+        registration_saving = fv_fido_registration_saving();
+#endif
+        /* The worker publishes these counts only from the SD formatter.
+         * Finished bitmap writes are followed by separate creation steps. */
+        bool formatting = ui.screen == UI_WAIT && ui.job.op == UI_CREATE && !ui.pending &&
+                          atomic_load(&format_done) < atomic_load(&format_total);
+        char setup[192] = "null";
+        if (ui.flow == UI_FLOW_SETUP && !ui.fido_modal && (ui.device.status == 0 || ui.device.status == 1) &&
+            (ui.screen == UI_METHOD || ui.screen == UI_SECRET || ui.screen == UI_CONFIRM ||
+             ui.screen == UI_STACK || ui.screen == UI_OPTIONS || ui.screen == UI_REVIEW)) {
+            snprintf(setup, sizeof(setup),
+                "{\"profile\":%u,\"layers\":%u,\"algorithms\":[%u,%u,%u,%u],\"attempts\":%u,"
+                "\"action\":%u,\"auto_lock_seconds\":%u,\"screen_sleep_seconds\":%u}",
+                (unsigned)ui.job.profile, (unsigned)ui.job.count, (unsigned)ui.job.algorithms[0],
+                (unsigned)ui.job.algorithms[1], (unsigned)ui.job.algorithms[2], (unsigned)ui.job.algorithms[3],
+                (unsigned)ui.job.attempts, (unsigned)ui.job.action, (unsigned)ui.job.auto_lock_seconds,
+                (unsigned)ui.job.screen_sleep_seconds);
+        }
+        int written = snprintf(out, size,
+            "{\"command\":\"ui_state\",\"ok\":true,\"schema\":1,\"screen\":%u,"
+            "\"input_id\":%u,\"busy\":%u,\"worker_busy\":%u,\"fido_modal\":%u,\"prompt\":\"%s\","
+            "\"unlocked\":%u,\"access\":%u,\"status\":%u,\"profile\":%u,"
+            "\"requested\":%u,\"unlock_flow\":%u,\"flipped\":%u,\"entered\":%u,"
+            "\"max_attempts\":%u,\"limit_action\":%u,\"auto_lock_seconds\":%u,\"formatting\":%u,"
+            "\"registration_saving\":%u,\"cursor\":%u,\"setup\":%s}\n",
+            (unsigned)ui.screen, (unsigned)ui.fido_generation,
+            (unsigned)(ui.screen == UI_WAIT || ui.fido_done || time_us_64() < startup_until),
+            (unsigned)worker_busy, (unsigned)ui.fido_modal, label, (unsigned)ui.device.unlocked, (unsigned)ui.device.mode,
+            (unsigned)ui.device.status, (unsigned)(ui.screen == UI_SECRET || ui.screen == UI_CONFIRM ?
+                                                       ui.job.profile : ui.device.profile),
+            (unsigned)ui.job.mode, (unsigned)(ui.flow == UI_FLOW_UNLOCK), (unsigned)ui.flipped,
+            (unsigned)(ui.screen == UI_CONFIRM ? ui.confirmation_length : ui.screen == UI_SECRET ? ui.job.length : 0),
+            (unsigned)ui.device.attempts, (unsigned)ui.device.action, (unsigned)ui.device.auto_lock_seconds,
+            (unsigned)formatting, (unsigned)registration_saving, (unsigned)ui.cursor, setup);
+        return written >= 0 && (size_t)written < size;
+    }
     bool startup = !strncmp(command, "STARTUP ", 8);
     unsigned startup_frame = 0;
     if (startup) {
@@ -232,3 +279,4 @@ bool fv_device_ui_command(const char *command, char *out, size_t size) {
     (void)size;
     return false;
 }
+#endif

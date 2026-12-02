@@ -83,7 +83,7 @@ class SerialTransport:
             except BlockingIOError:
                 continue
             if count == 0:
-                raise RuntimeError('USB disconnected during write')
+                raise ConnectionError('USB disconnected during write')
             view = view[count:]
 
     def read_exact(self, length, deadline):
@@ -95,7 +95,7 @@ class SerialTransport:
             except BlockingIOError:
                 continue
             if not chunk:
-                raise RuntimeError('USB disconnected during read')
+                raise ConnectionError('USB disconnected during read')
             data.extend(chunk)
         return bytes(data)
 
@@ -105,7 +105,7 @@ class SerialTransport:
             if self.previous is not None:
                 termios.tcsetattr(self.fd, termios.TCSANOW, self.previous)
             fcntl.ioctl(self.fd, termios.TIOCNXCL)
-        except OSError:
+        except (OSError, termios.error):
             pass
         finally:
             os.close(self.fd)

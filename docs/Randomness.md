@@ -8,7 +8,7 @@ We generate randomness on the device using the chip's hardware random source and
 
 The main uses are:
 
-- Generating the VMK, enrollment tokens and the permanent device root used by the current implementation.
+- Generating the VMK and a fresh token for each enrollment.
 - Generating the vault identifier and the salt used when protecting the VMK. The salt is a public random value that makes credential derivation specific to that envelope.
 - Generating the random shares used to split the VMK between multiple wrapping algorithms.
 - Supplying the FIDO engine's key generation and other cryptographic operations that require randomness.

@@ -1,13 +1,14 @@
 #ifndef FV_SECURITY_BRINGUP_H
 #define FV_SECURITY_BRINGUP_H
 #include "pico/util/queue.h"
+#if FV_USB_DEBUG_CDC
 #define FV_COMMAND_BYTES 96u
 #if FV_DEBUG_SCREEN
 #define FV_REPLY_BYTES 26624u /* RGB332 frame as hex plus JSON metadata. */
 #else
 #define FV_REPLY_BYTES 24576u
 #endif
-/* Public diagnostic/test commands only; never real credentials or keys. */
+#endif
 #if FV_USB_MSC
 #include "usb_storage.h"
 #endif
@@ -22,7 +23,9 @@ typedef struct {
 #if FV_USB_FIDO
     bool fido;
 #endif
-    char text[FV_COMMAND_BYTES];
+#if FV_USB_DEBUG_CDC
+    char text[FV_COMMAND_BYTES]; /* Development protocol only. */
+#endif
 #if FV_USB_MSC
     fv_usb_request storage;
 #endif
@@ -30,15 +33,17 @@ typedef struct {
 #if FV_USB_MSC
 extern queue_t storage_responses;
 #endif
-extern queue_t commands,responses;
+extern queue_t commands;
+#if FV_USB_DEBUG_CDC
+extern queue_t responses;
 extern char reply[FV_REPLY_BYTES];
+void security_usb_poll(void);
+#endif
 #if FV_DEBUG_STARTUP
 extern volatile uint32_t startup_stage;
 extern volatile bool startup_requested;
 #endif
 void security_worker(void);
-void security_usb_poll(void);
-void security_execute(const char *);
 #if FV_DEBUG_BOOT_TRACE
 void boot_trace_mark(uint32_t stage);
 void boot_trace_poll(void);

@@ -107,4 +107,6 @@ behaviour. Reset is logical removal, not a promise of forensic SD erasure.
 
 ## Areas to review
 
-Hardware acceptance still needs to cover power interruption, memory use under combined USB/FIDO workloads and the full session-cleanup paths. The desktop tests provide useful evidence, but these device checks remain part of validating the implementation.
+On 26 November 2026, the bench requested a USB power cut after observing a staged journal write during a second passkey registration. The board returned locked and the host received no registration reply. After unlock, the original passkey signed a fresh challenge and resident discovery returned `NO_CREDENTIALS` for the second test site.
+
+Hardware acceptance still needs to cover recovery of a committed update whose reply was lost, interruption during journal replay, memory use under combined USB/FIDO workloads and the remaining session-cleanup paths. [Hardware qualification plan](ProductionReadiness.md)

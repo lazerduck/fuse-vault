@@ -1,0 +1,133 @@
+name: Firmware and host tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      PICO_SDK_PATH: ${{ github.workspace }}/build-sdk
+      PICOTOOL_REVISION: 6f6458d792b93685a11423b244a585eaa99eafcf # 2.3.0
+      CMAKE_BUILD_PARALLEL_LEVEL: "4"
+      ASAN_OPTIONS: detect_leaks=0
+      UBSAN_OPTIONS: halt_on_error=1
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Check out Pico SDK 2.3.0 and its pinned submodules
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: raspberrypi/pico-sdk
+          ref: 98a542c1a62fb549ffb5d66a3e5892b06276b670
+          path: build-sdk
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build libssl-dev \
+            gcc-arm-none-eabi=15:13.2.rel1-2 binutils-arm-none-eabi=2.42-1ubuntu1+23 \
+            libnewlib-arm-none-eabi=4.4.0.20231231-2 libstdc++-arm-none-eabi-newlib=15:13.2.rel1-2+26 \
+            'python3-fido2=1.1.2-*' 'python3-cryptography=41.0.7-*'
+          mkdir -p build-evidence
+          # GCC uses this timestamp for the SDK's embedded __DATE__.
+          echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
+
+      - name: Run the default Release suite
+        run: |
+          /usr/bin/cmake -S . -B build-host -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DFV_MBEDTLS_DIR="$PICO_SDK_PATH/lib/mbedtls" -DPython3_EXECUTABLE=/usr/bin/python3
+          /usr/bin/cmake --build build-host
+          /usr/bin/ctest --test-dir build-host -j4 --no-tests=error --output-on-failure \
+            --output-junit "$GITHUB_WORKSPACE/build-evidence/host.xml"
+
+      - name: Run the FIDO suite with ASan and UBSan
+        run: |
+          /usr/bin/cmake -S . -B build-fido -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            "-DCMAKE_C_FLAGS_DEBUG=-O2 -g" -DFV_ENABLE_FIDO_ENGINE=ON -DFV_SANITIZERS=ON \
+            -DFV_MBEDTLS_DIR="$PICO_SDK_PATH/lib/mbedtls" -DPython3_EXECUTABLE=/usr/bin/python3
+          /usr/bin/cmake --build build-fido
+          /usr/bin/ctest --test-dir build-fido -j4 --no-tests=error --output-on-failure \
+            --output-junit "$GITHUB_WORKSPACE/build-evidence/fido-sanitizers.xml"
+
+      - name: Build and inspect both USB profiles
+        run: |
+          for profile in product bench; do
+            cdc=OFF
+            profile_args=()
+            if [[ "$profile" == bench ]]; then
+              cdc=ON
+              profile_args+=(--debug-cdc --debug-screen)
+            fi
+            build_dir="build-$profile"
+            /usr/bin/cmake -S src/pico/device -B "$build_dir" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+              -DPICO_SDK_PATH="$PICO_SDK_PATH" -DPICO_BOARD=fuse_vault -DPICO_PLATFORM=rp2350-arm-s \
+              -DPICOTOOL_FETCH_FROM_GIT_PATH="$GITHUB_WORKSPACE/build-tools" \
+              -DPICOTOOL_FORCE_FETCH_FROM_GIT=ON -DPICOTOOL_GIT_BRANCH="$PICOTOOL_REVISION" \
+              -DFV_DEVICE_UI=ON -DFV_TFT_DISPLAY=ON -DFV_USB_MSC=ON -DFV_USB_FIDO=ON \
+              -DFV_USB_IO_BYTES=32768 -DFV_USB_DEBUG_CDC="$cdc" \
+              -DFV_DEBUG_SCREEN="$cdc" -DFV_DEBUG_BUTTONS=OFF -DFV_DEBUG_SESSION=OFF \
+              -DFV_DEBUG_ENROLLMENT=OFF -DFV_DEBUG_STARTUP=OFF -DFV_DEBUG_BOOT_TRACE=OFF \
+              -DFV_DEBUG_OTP_INSPECT=OFF
+            /usr/bin/cmake --build "$build_dir"
+            /usr/bin/python3 src/host/tools/test_usb_profile.py \
+              "$build_dir/fuse_vault_security.elf" "${profile_args[@]}"
+          done
+
+      - name: Archive bench firmware
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: fuse-vault-bench-${{ github.sha }}
+          path: build-bench/fuse_vault_security.uf2
+          if-no-files-found: error
+
+      - name: Run standalone driver and button checks
+        run: |
+          /usr/bin/python3 src/host/tests/button_diagnostic_tests.py
+          /usr/bin/python3 src/host/tools/test_usb_task_budget.py \
+            --sdk "$PICO_SDK_PATH" --firmware-build build-product --sanitize
+          /usr/bin/python3 src/host/tools/test_usb_pipeline_driver.py \
+            --sdk "$PICO_SDK_PATH" --firmware-build build-product --sanitize
+
+      - name: Record the candidate and build inputs
+        run: |
+          cp build-product/fuse_vault_security.{elf,uf2} build-evidence/
+          (
+            cd build-evidence
+            sha256sum fuse_vault_security.{elf,uf2} > SHA256SUMS
+          )
+          {
+            echo "Source $(git rev-parse HEAD)"
+            echo "Pico SDK $(git -C "$PICO_SDK_PATH" rev-parse HEAD)"
+            git -C "$PICO_SDK_PATH" submodule status --recursive
+            echo "picotool source $(git -C build-tools/picotool-src rev-parse HEAD)"
+            echo "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH"
+            /usr/bin/cmake --version
+            cc --version
+            arm-none-eabi-gcc --version
+            dpkg-query -W gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi \
+              libstdc++-arm-none-eabi-newlib python3-fido2 python3-cryptography
+            grep -E '^(FV_|PICO_(BOARD|PLATFORM):|CMAKE_BUILD_TYPE:)' build-product/CMakeCache.txt
+          } > build-evidence/build-info.txt
+          cat build-evidence/SHA256SUMS
+
+      - name: Archive the verified firmware and test reports
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: fuse-vault-product-usb-${{ github.sha }}
+          path: build-evidence/
+          if-no-files-found: error

@@ -53,9 +53,9 @@ are implemented for hardware testing; the persistent format is not frozen.
 The [security bring-up firmware](../../src/pico/device/README.md) links that lifecycle
 to the Pico/SD and adds TRNG/CTR-DRBG diagnostics, unlock timing, and optional
 OTP snapshots and guarded provisioning/destruction tools. Persistent enrollment
-uses 60,000 PBKDF2 iterations. Physical provisioning and power-cycle verification
-are the next board tests. Track release work in the
-[production checklist](production-checklist.md).
+uses 60,000 PBKDF2 iterations. See the [26 November board results](../ProductionReadiness.md#power-interruption-results)
+for the completed USB power interruption trials and the [production checklist](production-checklist.md)
+for the remaining OTP and internal flash checks.
 
 ## Circuit board
 

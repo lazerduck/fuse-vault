@@ -82,6 +82,7 @@ with tempfile.TemporaryDirectory() as directory:
                     '-DFV_DEBUG_BUTTONS=1', '-I' + str(path),
                     '-I' + str(ROOT / 'src/pico/platform/include'),
                     '-I' + str(ROOT / 'src/shared/ui'),
+                    '-I' + str(ROOT / 'src/shared/storage/include'),
                     str(path / 'test.c'), str(ROOT / 'src/pico/platform/buttons.c'),
                     str(ROOT / 'src/shared/ui/button_input.c'),
                     '-o', str(path / 'test')], check=True)

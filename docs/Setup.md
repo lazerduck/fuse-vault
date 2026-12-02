@@ -12,9 +12,11 @@ The number of possible values depends on the method and, for direction patterns,
 
 The wheels have more possible values than the four-word method, but a direction pattern of 14 entries already has more possible values than the wheels. These figures describe random choices. Familiar sequences, dates or predictable word combinations can be much easier to guess.
 
+If the unlock screen reports a legacy text credential, the vault was created with the earlier text-entry profile. Access to that vault requires a compatible development setup that accepts the original credential. The product firmware accepts the three on-device methods listed above. Creating a fresh vault starts a new enrollment with empty storage.
+
 ## Creating the vault
 
-The user first enters and confirms their credential, then selects the encryption stack. They can select one to four layers from AES-256, Camellia-256 and SM4-128. These layers build the pipeline through which content is encrypted and decrypted. Additional layers can reduce transfer speeds. Changing the stack currently requires creating a fresh vault. Credential changes preserve the existing vault.
+The user first enters and confirms their credential, then selects the encryption stack. They can select one to four layers from AES-256, Camellia-256, SM4-128, ARIA-256 and Twofish-256. These layers build the pipeline through which content is encrypted and decrypted. Additional layers can reduce transfer speeds. Changing the stack currently requires creating a fresh vault. Credential changes preserve the existing vault.
 
 The Security screen lets the user enable key destruction after 1–100 consecutive failed attempts, or turn destruction off for unlimited attempts. It also sets the inactivity lock timer to Off or 1, 2, 5, 10, 15, or 30 minutes, and screen sleep to Until lock, 30 seconds, 1/2/5/10 minutes, or Never. New vaults default to destruction after ten failures, a five-minute lock timer and Until lock screen sleep. Permanent lockout is no longer selectable.
 
@@ -96,4 +98,6 @@ Provisioning marks a slot started, writes and verifies its ECC token, erases and
 
 After revocation, destruction resumes from OTP state even if the token is partly burned and its old journal can no longer authenticate. All revoked tokens must be fully burned before starting another enrollment. The detailed ordering, derivation labels and mask states are in [Key handling](KeyHandling.md#token-only-otp-enrollment).
 
-This enrollment behavior was merged in [PR #1](https://github.com/lazerduck/fuse-vault/pull/1) on 2026-10-18. Host interruption and rollback tests pass; physical power-interruption validation remains outstanding. See the [merge and validation record](../results/otp-enrollment-20261018.md). Restoring an older image of internal flash within the same enrollment remains outside the agreed protection scope.
+On 26 November 2026, the bench cut USB power during SD formatting, after token provisioning. The board returned locked with an authenticated empty enrollment in slot 1. Setup with the same pattern then completed on slot 1 and the pattern unlocked the vault. Completing setup used no additional OTP slot.
+
+Host interruption and rollback tests passed for the enrollment implementation merged on 18 October 2026. Power cuts during OTP provisioning and destruction still need hardware qualification. Restoring an older image of internal flash within the same enrollment remains outside the agreed protection scope. [PR #1](https://github.com/lazerduck/fuse-vault/pull/1) · [Merge and validation record](../results/otp-enrollment-20261018.md)

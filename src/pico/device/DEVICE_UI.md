@@ -129,7 +129,8 @@ panel is connected or displaying correctly.
 ```sh
 cmake -S src/pico/device -B build-pico-device-ui \
   -DPICO_SDK_PATH=/home/adam/pico-sdk -DPICO_NO_PICOTOOL=1 \
-  -DCMAKE_BUILD_TYPE=Release -DFV_USB_MSC=ON -DFV_DEVICE_UI=ON \
+  -DCMAKE_BUILD_TYPE=Release -DFV_USB_DEBUG_CDC=ON -DFV_USB_MSC=ON -DFV_DEVICE_UI=ON \
+  -DFV_USB_FIDO=OFF \
   -DFV_DEBUG_SCREEN=ON -DFV_DEBUG_SESSION=ON \
   -DFV_DEBUG_ENROLLMENT=OFF -DFV_DEBUG_OTP_INSPECT=OFF \
   -DFV_DEBUG_STARTUP=OFF -DFV_DEBUG_BOOT_TRACE=OFF
@@ -201,6 +202,14 @@ it must be disabled for release. No VMK or derived encryption keys are returned.
 python3 /home/adam/projects/fuse-vault/src/host/tools/device_ui.py \
   --device 66ED2A91873CF67F --snapshot /tmp/vault-screen.ppm
 ```
+
+The hardware bench uses `UISTATE` with `FV_DEBUG_SCREEN=ON` to read the scene,
+access mode, input generation, and SD-formatting progress flag while the worker is busy.
+During a FIDO registration, `registration_saving` becomes 1 after the first
+successful write to the SD journal. It returns to 0 when that journal commit
+finishes or the request ends. A later write in the same registration can set it
+again. The flag samples the running worker without pausing it.
+Its `KEY` requests carry the observed generation. [PC-driven tests](../../../docs/HardwareBench.md)
 
 Core 0 owns UI state, framebuffer, buttons, mux and USB. Core 1 exclusively owns
 keys, SD, OTP and flash. A single in-flight mailbox transports setup requests;
@@ -288,7 +297,7 @@ There are eight token slots in the current fixed development allocation.
 
 ## Headless colour and startup preview
 
-For the existing board without the V2 TFT, build with `FV_TFT_DISPLAY=OFF`,
+For the existing board without the V2 TFT, build with `FV_USB_DEBUG_CDC=ON`, `FV_TFT_DISPLAY=OFF`,
 `FV_DEBUG_SCREEN=ON`, `FV_DEVICE_UI=ON`, `FV_USB_MSC=ON`, and `FV_USB_FIDO=ON`
 (with `FV_DEBUG_SESSION=OFF`). Use the updated `src/host/tools/device_ui.py`
 viewer for RGB332 colour. **Replay startup animation** fetches all ten actual

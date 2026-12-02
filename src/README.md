@@ -57,6 +57,17 @@ cmake -S src/pico/device -B build-device \
 cmake --build build-device -j4
 ```
 
+The development USB serial console is compiled out by default. To add it to
+the same device configuration, use a separate build directory and pass
+`-DFV_USB_DEBUG_CDC=ON`. Each additional diagnostic, such as remote button
+input, has its own opt-in flag. The product profile and the instrumented profile
+use distinct USB identities. [Firmware build flags](pico/device/README.md)
+
+The [CI workflow](../.github/workflows/firmware.yml) builds and checks both USB
+profiles. Its artifact includes the product UF2, checksums, build inputs and
+host test results for the revision tested. A second artifact contains the bench
+UF2 with remote UI input enabled. [Hardware bench runbook](../docs/HardwareBench.md)
+
 The application target is still named `fuse_vault_security` to preserve existing
 artifact names. Benchmark and bring-up images use `-S src/pico/benchmark` and
 `-S src/pico/alive` respectively. Each application links the shared libraries it

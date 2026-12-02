@@ -5,7 +5,7 @@
 Development-only CDC serial + one removable USB mass-storage LUN. USB identity
 remains cafe:4022 / Fuse Vault SECURITY DEBUG, with bcdDevice 0x0200 for this build.
 CDC uses interfaces 0/1 and endpoints 0x81/0x02/0x82; MSC uses interface 2 and
-endpoints 0x03/0x83. FIDO HID is not implemented or advertised yet.
+endpoints 0x03/0x83. This storage-only diagnostic build leaves FIDO disabled.
 
 Power-on starts locked. An existing ACTIVE vault is required. Locked media reports
 NOT READY / medium absent, with zero capacity. Debug unlock exposes only the
@@ -22,7 +22,8 @@ Do not enlarge reported capacity beyond the provisioned volume descriptor.
 ```sh
 cmake -S src/pico/device -B build-pico-usb-storage \
   -DPICO_SDK_PATH=/home/adam/pico-sdk -DPICO_NO_PICOTOOL=1 \
-  -DCMAKE_BUILD_TYPE=Release -DFV_USB_MSC=ON -DFV_DEBUG_SESSION=ON \
+  -DCMAKE_BUILD_TYPE=Release -DFV_USB_DEBUG_CDC=ON -DFV_USB_MSC=ON \
+  -DFV_DEVICE_UI=OFF -DFV_USB_FIDO=OFF -DFV_DEBUG_SESSION=ON \
   -DFV_DEBUG_ENROLLMENT=OFF -DFV_DEBUG_OTP_INSPECT=OFF \
   -DFV_DEBUG_STARTUP=OFF -DFV_DEBUG_BOOT_TRACE=OFF
 cmake --build build-pico-usb-storage -j4
@@ -122,6 +123,6 @@ buffer clearing, sync and eject. Bridge tests cover reset/unplug/suspend, deferr
 ISR handling, and invalidation during a read. Existing vault/authentication tests
 remain in the suite. These do not replace real USB host interoperability tests.
 
-Production must remove DEBUG_SESSION and the public credentials and connect
-unlock/approval to trusted on-device UI. MSC remains an opt-in build; provisioning,
-credential changes and other destructive diagnostics are rejected in this mode.
+The default [device build](README.md) enables MSC with local unlock and approval.
+The serial console and public fixture commands above require an explicit bench
+configuration.

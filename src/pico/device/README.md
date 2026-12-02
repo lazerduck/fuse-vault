@@ -1,9 +1,23 @@
-# RP2354 security bring-up firmware
+# RP2354 device firmware
 
-A separate **development image** linking the actual portable vault lifecycle to
-four-lane SD, SRAM cipher code and Pico SHA. Core 0 services USB; core 1 owns
-crypto, entropy, SD and device authority. USB identity is `cafe:4022`, product
-`Fuse Vault SECURITY DEBUG`, distinct from the existing pipeline benchmark.
+A fresh default build enables the local controls, display, USB mass storage
+and FIDO HID. It enumerates as `Fuse Vault` with provisional USB ID
+`cafe:4023`, MSC on interface 0 and FIDO HID on interface 1. Disabling
+`FV_USB_FIDO` builds the MSC-only profile with ID `cafe:4024`. Core 0 services
+USB and core 1 owns crypto, entropy, SD and device authority.
+
+`FV_USB_DEBUG_CDC=ON` includes the development serial console and its ASCII
+command dispatcher. This profile retains `cafe:4022`, the product name
+`Fuse Vault SECURITY DEBUG` and CDC interfaces 0 and 1. MSC and FIDO, when
+selected, use interfaces 2 and 3. Use a separate build directory for each
+profile. On a fresh configure, enabling the console alone adds it to the full
+device. For the CDC-only bench profile, set `FV_USB_MSC`, `FV_DEVICE_UI` and
+`FV_USB_FIDO` to `OFF` as in the example below.
+All `FV_DEBUG_*` options require `FV_USB_DEBUG_CDC=ON`.
+
+The product USB profile controls the interfaces advertised by the application.
+Trusted boot, the choice of field-update policy and OTP access are tracked in the
+[production plan](../../../docs/ProductionReadiness.md).
 
 ## Available bring-up tests
 
@@ -34,7 +48,8 @@ benchmark image/protocol remains separate.
 ```sh
 cmake -S src/pico/device -B build-pico-security \
   -DPICO_SDK_PATH=/home/adam/pico-sdk -DPICO_NO_PICOTOOL=1 \
-  -DCMAKE_BUILD_TYPE=Release -DFV_DEBUG_OTP_INSPECT=ON \
+  -DCMAKE_BUILD_TYPE=Release -DFV_USB_DEBUG_CDC=ON -DFV_USB_MSC=OFF \
+  -DFV_DEVICE_UI=OFF -DFV_USB_FIDO=OFF -DFV_DEBUG_OTP_INSPECT=ON \
   -DFV_DEBUG_ENROLLMENT=ON
 cmake --build build-pico-security -j4
 v1/firmware/build/_deps/picotool/picotool uf2 convert \
@@ -48,8 +63,8 @@ can be substituted. Source dependencies stay in V2 / the configured Pico SDK.
 `FV_DEBUG_OTP_INSPECT` and `FV_DEBUG_ENROLLMENT` default **OFF**. The OFF build
 excludes inspection and the prepare-flash/provisioning/create/check/change/wrong/destroy command
 handlers; binary symbols and command strings were checked. Internal final-attempt
-destruction remains enabled. This entire image is a debug harness: disabling these
-options alone does not make it a production application. There are no arbitrary
+destruction remains enabled. This console-enabled image is a debug harness.
+There are no arbitrary
 OTP-row, raw-memory, secret-export or software-lock-change commands.
 
 ## First-run commands
@@ -164,7 +179,7 @@ is not yet confirmed; a new flash is needed to run those diagnostics.
 
 ## Startup isolation image
 
-`FV_DEBUG_STARTUP=ON` (default OFF) delays worker launch and authority recovery
+`FV_DEBUG_STARTUP=ON` on the CDC-only bench build delays worker launch and authority recovery
 until an explicit `START` command. This is diagnostic-only: it deliberately delays
 pending-policy recovery and must not appear in production. Build output lives in
 `build-pico-security-startup/`; journal reservation and OTP allocation are unchanged.
@@ -205,7 +220,7 @@ A software restart is useful for reproduction, not proof of physical cold boot.
 
 ## USB mass-storage bring-up
 
-The opt-in `FV_USB_MSC` + `FV_DEBUG_SESSION` build exposes an existing encrypted
+The `FV_USB_DEBUG_CDC` + `FV_USB_MSC` + `FV_DEBUG_SESSION` bench build exposes an existing encrypted
 vault as a removable disk with CDC debug lock/unlock. See [USB_STORAGE.md](USB_STORAGE.md)
 for the build, host commands, filesystem setup, lock behaviour and limitations.
 

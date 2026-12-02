@@ -30,5 +30,7 @@ ctest --test-dir build-fido --output-on-failure
 
 Python `fido2` and `cryptography` are required. Use `-DFV_SANITIZERS=ON` for
 ASan/UBSan; in this traced environment set `ASAN_OPTIONS=detect_leaks=0` (no leak
-check claim). Journal interruption tests take several minutes. Hardware acceptance
-still requires actual power cuts, timing and peak RAM under combined USB/FIDO use.
+check claim). Journal interruption tests take several minutes. The bench verified
+the original passkey after interrupting a second registration. Qualification still
+includes committed-journal recovery and timing and peak RAM under combined USB/FIDO
+use. [Hardware results](../../../docs/ProductionReadiness.md#power-interruption-results)

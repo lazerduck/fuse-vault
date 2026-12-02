@@ -10,6 +10,9 @@
 void fv_fido_poll(void);
 void fv_fido_disconnect(void);
 bool fv_fido_busy(void);
+#if FV_DEBUG_SCREEN
+bool fv_fido_registration_saving(void);
+#endif
 bool fv_fido_disk_available(void);
 bool fv_usb_worker_idle(void);
 bool fv_fido_cancelled(void *);

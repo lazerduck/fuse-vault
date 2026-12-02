@@ -107,7 +107,7 @@ static void render_error(fv_ui *u) {
     case -3: reason = "STORAGE ERROR"; next = "CHECK SD CONNECTION"; break;
     case -4: reason = "VERIFICATION FAILED"; break;
     case -5: reason = "ACCESS DENIED"; break;
-    case -6: reason = "LEGACY VAULT"; next = "USE LEGACY DEBUG UNLOCK"; break;
+    case -6: reason = "LEGACY TEXT CREDENTIAL"; next = "SEE SETUP GUIDE"; break;
     default: break;
     }
     ui_draw_text_at(u, 4, 21, reason, 1, UI_COLOUR_WARNING);

@@ -4,6 +4,7 @@ __pycache__/
 /v1/firmware/build-*/
 /build/
 /build-*/
+/.bench-local/
 
 /fido-web-test.sqlite3*
 /fido-test-credential.json

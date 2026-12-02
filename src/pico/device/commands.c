@@ -30,11 +30,8 @@
 #include <stdarg.h>
 #include <string.h>
 #include <inttypes.h>
-static size_t used;
-static bool overflow;
 static fv_random random_source;
 static fv_rp2354_entropy entropy_source;
-static fv_vault session;
 static fv_enrollment_device persistent_device;
 #if FV_DEBUG_ENROLLMENT
 static fv_vault persistent_session;
@@ -44,6 +41,16 @@ static int boot_recovery;
 static fv_rp2354_sd_t sd;
 static bool sd_initialized;
 static uint8_t buffer[32768] __attribute__((aligned(4)));
+static bool start_random(void) {
+    fv_rp2354_entropy_init(&entropy_source);
+    return mbedtls_ctr_drbg_self_test(0)==0 &&
+        fv_random_init(&random_source,fv_rp2354_entropy_block,&entropy_source)==0;
+}
+
+#if FV_USB_DEBUG_CDC
+static size_t used;
+static bool overflow;
+static fv_vault session;
 /* TEST enrollment only, never persisted to flash/OTP and never exported. */
 static struct {fv_device_state state;uint8_t token[32];bool destroyed;} enrollment;
 static const uint8_t credential[]="public bring-up credential",replacement[]="public replacement credential";
@@ -54,11 +61,6 @@ static void append(const char *format,...) {
     int n=vsnprintf(reply+used,FV_REPLY_BYTES-used,format,args);va_end(args);
     if(n<0 || (size_t)n>=FV_REPLY_BYTES-used){overflow=true;return;}
     used+=(size_t)n;
-}
-static bool start_random(void) {
-    fv_rp2354_entropy_init(&entropy_source);
-    return mbedtls_ctr_drbg_self_test(0)==0 &&
-        fv_random_init(&random_source,fv_rp2354_entropy_block,&entropy_source)==0;
 }
 static void entropy_status(void) {
     append("\"entropy_blocks\":%"PRIu32",\"entropy_us\":%""llu"",\"trng_status\":%"PRIu32
@@ -270,6 +272,7 @@ done:
         (unsigned long long)(time_us_64()-start),FV_ENROLLMENT_ITERATIONS);
 }
 #endif
+#endif /* FV_USB_DEBUG_CDC */
 #if FV_USB_MSC
 static fv_vault usb_session;
 static fv_session_access usb_access;
@@ -429,7 +432,7 @@ void fv_device_ui_execute(const fv_ui_job *job,fv_ui_result *out) {
             job->secret,job->length,job->profile,FV_ENROLLMENT_ITERATIONS,policy,true);
         goto done;
     }
-    /* Reuse the existing 32 KiB diagnostic workspace; no extra RAM allocation. */
+    /* Format using the worker's 32 KiB workspace. */
     persistent_platform.format_scratch=buffer;
     persistent_platform.format_sectors=sizeof(buffer)/512;
     persistent_platform.format_progress=fv_device_ui_format_progress;
@@ -482,6 +485,10 @@ void fv_device_ui_execute(const fv_ui_job *job,fv_ui_result *out) {
     out->blocks=fv_access_files(usb_mode())?usb_session.config.volume.logical_blocks:0;
 }
 #endif
+#endif /* FV_USB_MSC */
+
+#if FV_USB_DEBUG_CDC
+#if FV_USB_MSC
 static bool usb_session_command(const char *command) {
     if(!strcmp(command,"INFO") || !strcmp(command,"STATE"))return false;
 #if FV_DEBUG_OTP_INSPECT
@@ -518,7 +525,7 @@ static bool usb_session_command(const char *command) {
     return true;
 }
 #endif
-void security_execute(const char *command) {
+static void security_execute(const char *command) {
     used=0;overflow=false;
 #if FV_USB_MSC
     if(usb_session_command(command))return;
@@ -559,6 +566,7 @@ void security_execute(const char *command) {
     }
     if(overflow)snprintf(reply,FV_REPLY_BYTES,"{\"command\":\"error\",\"ok\":false,\"error\":\"reply overflow\"}\n");
 }
+#endif /* FV_USB_DEBUG_CDC */
 void security_worker(void) {
 #if FV_DEBUG_STARTUP
     startup_stage=10;
@@ -613,8 +621,10 @@ void security_worker(void) {
             continue;
         }
 #endif
+#if FV_USB_DEBUG_CDC
         security_execute(command.text);
         uint32_t n=(uint32_t)strlen(reply);queue_add_blocking(&responses,&n);
+#endif
     }
 }
 
@@ -652,6 +662,8 @@ void fv_fido_pump(void){
     fv_command c;if(!queue_try_remove(&commands,&c))return;
     if(c.storage.op!=FV_USB_NONE){fv_usb_response r;fv_usb_storage_execute(&c.storage,&r);queue_add_blocking(&storage_responses,&r);}
     else if(c.ui){fv_ui_result r={.result=FV_VAULT_DENIED};fv_ui_wipe(c.ui,sizeof(*c.ui));queue_add_blocking(&ui_responses,&r);}
+#if FV_USB_DEBUG_CDC
     else {snprintf(reply,FV_REPLY_BYTES,"{\"ok\":false,\"error\":\"FIDO busy\"}\n");uint32_t n=strlen(reply);queue_add_blocking(&responses,&n);}
+#endif
 }
 #endif

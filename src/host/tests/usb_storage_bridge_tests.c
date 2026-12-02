@@ -23,7 +23,7 @@ void fv_fido_disconnect(void){++fido_cancels;}
 void tud_event_hook_cb(uint8_t,uint32_t,bool);
 void tud_umount_cb(void);
 void tud_suspend_cb(bool);
-queue_t commands,responses,storage_responses;
+queue_t commands,storage_responses;
 static fv_usb_request request;
 static unsigned locks,reads;
 static uint32_t generation;

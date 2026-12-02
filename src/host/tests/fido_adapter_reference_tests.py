@@ -1,6 +1,9 @@
 """Real firmware adapter + HID + encrypted store; only platform/UI are simulated."""
 import hashlib
+import json
+from pathlib import Path
 import sys
+from threading import Event
 from fido2.ctap import CtapError
 from fido2 import cbor
 from fido2.hid import CTAPHID
@@ -8,6 +11,9 @@ from fido2.hid.base import parse_report_descriptor
 from fido2.ctap2 import Ctap2, ClientPin
 from fido2.ctap2.pin import PinProtocolV2
 from fido_engine_reference_tests import Device, rejected
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import fido_smoke
 
 d = Device(sys.argv[1])
 try:
@@ -269,3 +275,10 @@ try:
     print('Firmware HID/store/UI adapter: signatures, persistence, verification, access scopes, file-only denial, local UI preservation, attempts, cancellation and session timeout races passed')
 finally:
     d.close()
+
+# Exercise the same client and persisted credential format used by the PC bench.
+with Device(sys.argv[1]) as bench_device:
+    record = fido_smoke.register(Ctap2(bench_device), fido_smoke.new_rp(), Event())
+    bench_device.control("reopen")
+    fido_smoke.login(Ctap2(bench_device), json.loads(json.dumps(record)), Event())
+    print("PC bench credential verified after reopening the firmware store")

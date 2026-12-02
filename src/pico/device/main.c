@@ -11,7 +11,10 @@
 queue_t ui_responses;
 #endif
 void fv_usb_mux_poll(void);
-queue_t commands,responses;
+queue_t commands;
+#if FV_USB_DEBUG_CDC
+queue_t responses;
+#endif
 #if FV_USB_MSC
 queue_t storage_responses;
 #endif
@@ -33,7 +36,10 @@ int main(void) {
     queue_init(&ui_responses,sizeof(fv_ui_result),1);
     fv_device_ui_init();
 #endif
-    queue_init(&commands,sizeof(fv_command),1);queue_init(&responses,sizeof(uint32_t),1);
+    queue_init(&commands,sizeof(fv_command),1);
+#if FV_USB_DEBUG_CDC
+    queue_init(&responses,sizeof(uint32_t),1);
+#endif
 #if FV_USB_MSC
     queue_init(&storage_responses,sizeof(fv_usb_response),1);
 #endif
@@ -52,7 +58,9 @@ int main(void) {
 #if FV_USB_MSC
         fv_usb_storage_poll();
 #endif
+#if FV_USB_DEBUG_CDC
         security_usb_poll();
+#endif
 #if FV_DEVICE_UI
         fv_device_ui_poll();
 #endif

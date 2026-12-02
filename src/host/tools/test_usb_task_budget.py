@@ -38,6 +38,7 @@ with tempfile.TemporaryDirectory(prefix='fv-usb-task-') as tmp:
                '-DFV_USB_MSC=1', '-DFV_USB_FIDO=1',
                f'-DFV_USB_TASK_BODY="{include}"',
                '-I' + str(root / 'src/pico/device'),
+               '-I' + str(root / 'src/shared/storage/include'),
                '-I' + str(args.sdk.resolve() / 'lib/tinyusb/src'),
                str(root / 'src/host/tests/usb_task_budget_tests.c'), '-o', str(binary)]
         if args.sanitize:
