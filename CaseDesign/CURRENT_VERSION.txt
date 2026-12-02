@@ -1,15 +1,14 @@
-CURRENT WORKING VERSION: F
+The current v3 board uses the maintainer's Fusion-designed case.
+Revision L is the assembly reference for the generated designs in this directory.
 
-Work from: CaseDesign/prototype-f/
-Editable assembly: CaseDesign/prototype-f/case-assembly.step
-Print pack: CaseDesign/prototype-f/fuse-vault-case-f-print-pack.zip
-Instructions: CaseDesign/prototype-f/PRINT-AND-ASSEMBLY.txt
+Physical assembly was confirmed on 22 October 2026. Cap retention force,
+long-term wear and reliable electrical actuation of the D-pad still need
+measurement. The later cosmetic variants await their own print trials.
 
-The assembly and ZIP pack above are local generated outputs, ignored by Git.
-The eight prototype-f STLs remain tracked for printing from a fresh checkout.
-See CaseDesign/README.md for source dependencies and regeneration order.
+Use the tracked STLs in CaseDesign/prototype-l/. Print base.stl, lid.stl,
+dpad.stl, select.stl, back.stl, screen_shim.stl and two universal_end_cap.stl
+parts. Reuse the USB-C collar or print usb_c_collar.stl.
 
-The control-area sample was physically tested. Complete F case fit remains
-unconfirmed. F is the selected working baseline, not a production release.
-
-G, panelled G and H are archived under CaseDesign/experiments/.
+Print and assembly instructions are in CaseDesign/prototype-l/PRINT-AND-ASSEMBLY.txt.
+See CaseDesign/prototype-l/README.md for the physical fit report and
+CaseDesign/README.md for design history and regeneration instructions.

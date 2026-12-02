@@ -1,11 +1,13 @@
 # Fuse Vault case design
 
-**Current assembly baseline: [revision L](prototype-l/README.md).**
+The maintainer's current v3 board is assembled in a Fusion-designed case.
+
+**Revision L is the assembly reference for the generated designs in this directory.** [Revision L](prototype-l/README.md)
 L aligns the D-pad noses to the source switch actuator surfaces, adds a 2.4 mm
 screen platform, eases pocket-facing edges and increases shell and cap retention.
 User feedback on 22 October confirms L goes together well. Remaining button feel
 is suspected to be switch-quality limited, but the cause is not confirmed.
-Keep L's geometry as the baseline; retention durability and electrical actuation
+Within this series, keep L's geometry as the baseline; retention durability and electrical actuation
 reliability have not been separately quantified.
 F remains the earlier baseline; I is withdrawn and J/K are superseded as print trials.
 
