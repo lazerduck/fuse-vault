@@ -1,0 +1,66 @@
+Fuse Vault verification | 20 November 2026
+Initial workspace  b0c967f4d45a36713fbe5ddba1017d9df3034e0e
+Main before PR #5  b2edf88b07fb62958d5f0d9a23308863df8c3f10
+Original PR head   1e66b95f60588a928947780cf8ae761694ad525e
+Only src/host/tests.cmake and src/host/tests/enrollment_tests.c differ between the two main revisions.
+Tests for GitHub main ran locally in an isolated copy with those two files verified by Git blob hash.
+
+Build environment
+CMake 3.30.5 | GCC 13.3.0 (host) | Arm GCC 13.2.1 | picotool 2.3.0
+Pico SDK 2.3.0  98a542c1a62fb549ffb5d66a3e5892b06276b670
+Mbed TLS        0bebf8b8c7f07abe3571ded48a11aa907a1ffb20
+TinyUSB         86ad6e56c1700e85f1c5678607a762cfe3aa2f47
+
+GitHub main before PR #5 | clean host builds
+Default Debug suite                        34/34 passed
+Debug -O2 -g, FIDO engine enabled          48/48 passed
+Same FIDO config with ASan and UBSan       48/48 passed
+47/48 Test #47: fido_journal_reference ...................   Passed  124.22 sec
+48/48 Test #48: fido_journal_interruptions ...............   Passed  214.88 sec
+ASAN_OPTIONS=detect_leaks=0  UBSAN_OPTIONS=halt_on_error=1
+Reproduce from the repository root with PICO_SDK_PATH set to the SDK above
+  cmake -S . -B build-readiness-host -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS_DEBUG=-O2 -g" \
+    -DFV_MBEDTLS_DIR="$PICO_SDK_PATH/lib/mbedtls" -DFV_ENABLE_FIDO_ENGINE=ON -DFV_SANITIZERS=ON
+  cmake --build build-readiness-host -j6
+  ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-readiness-host -j6 --output-on-failure
+
+Workspace b0c967f | clean Debug host builds
+Default suite                               33/33 passed
+FIDO engine enabled with ASan and UBSan     47/47 passed across two runs (45 shorter tests, 2 journal tests)
+Journal reference 394.90 s, journal interruptions 1028.59 s. Leak detection disabled.
+
+Firmware | local main matching the firmware sources on GitHub main
+Release, rp2350-arm-s, fuse_vault, UI/TFT/MSC/FIDO on, 32768-byte USB buffers, all FV_DEBUG_* off.
+Image 0x10000000 to 0x1007e518. Authority journal starts at 0x101fe000.
+ELF section bytes    text 523540   data 0   bss 368152
+Packaged UF2 SHA256  bacc84fcee353f6abbec95056b55e5aeb023f9510c7d1a5ff09fae58970c4436
+Rebuilt UF2 SHA256   19e829e36beb86cbb8cafe607d34267cecf349255665b9c2809df11d5954d419
+The 1035264-byte UF2 files differ at offsets 728644 and 728645 (embedded build date).
+The rebuilt ELF includes the security_usb_poll and security_execute symbols.
+
+Standalone checks | workspace with the two include-path repairs
+PASS: 4096-byte buffers
+PASS: 16384-byte buffers
+PASS: 32768-byte buffers
+PASS: 65024-byte buffers
+ORIGINAL BUG REPRODUCED: STARVED: USB never yielded to application polls
+FIXED: Bounded USB retries allow UI, CDC and FIDO polls to progress
+PASS: six inputs, debounce, held/released, simultaneous, boot-low and noisy neighbour
+
+PR #5 | separate Release host builds, sanitizers off
+Original default suite                     35/35 passed
+Original with FV_ENABLE_FIDO_ENGINE=ON      compilation failed
+  src/pico/device/session_timeout.c:2:10: fatal error: fuse_vault/session_timer.h: No such file or directory
+  fido_adapter.h:8:10: fatal error: fuse_vault/vault.h: No such file or directory
+Candidate change in a temporary copy of src/host/fido_tests.cmake
+  target_link_libraries(fido_test_platform PUBLIC fv_fido_store)
+Candidate default suite                    35/35 passed
+Candidate with FV_ENABLE_FIDO_ENGINE=ON     48/48 passed across two runs (7 affected, 41 remaining)
+
+PR #5 resolution
+Repaired PR head   4641e15c6443aafa462b233dbaf6048b56ead354
+Merged main        50785e6b45556cbab03ba98409c8feeca1d74333
+Release rerun of the repair                 35/35 default and 48/48 FIDO-enabled
+The final PR also clarifies the test coverage in a CMake comment.
+
+Hardware flashing, physical acceptance and permanent OTP changes were outside this verification run.

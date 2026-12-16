@@ -1,0 +1,17 @@
+{"elapsed_s": 0.0, "event": "start", "scenario": "interrupt-passkey", "serial": "B7ED667998DEE22A", "utc": "2026-11-26T22:40:51.954122+00:00"}
+{"disk": "/dev/sda", "elapsed_s": 0.004, "event": "device_found", "mounts": [], "read_only": false, "serial": "B7ED667998DEE22A", "size_bytes": 0, "usb_address": 11, "usb_path": "5-1"}
+{"elapsed_s": 0.018, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 0.106, "event": "power_fixture_ready"}
+{"elapsed_s": 2.667, "event": "unlocked", "mode": "passkeys"}
+{"elapsed_s": 9.095, "event": "control_signature_verified_before_trial"}
+{"elapsed_s": 9.1, "event": "registration_reserved", "rp": "ca83d62534aa6f01.fuse-vault.test"}
+{"elapsed_s": 13.748, "event": "registration_save_observed"}
+{"bay": "5-1", "elapsed_s": 13.795, "event": "power_requested", "old_address": 11}
+{"bay": "5-1", "elapsed_s": 20.345, "event": "reconnected", "new_address": 12}
+{"elapsed_s": 21.369, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 21.372, "event": "registration_reply", "port_cycled": true, "received": false}
+{"elapsed_s": 23.773, "event": "unlocked", "mode": "passkeys"}
+{"elapsed_s": 28.983, "event": "control_signature_verified"}
+{"elapsed_s": 31.55, "event": "second_passkey_observed", "outcome": "not_discoverable"}
+{"elapsed_s": 31.639, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 31.64, "event": "passed", "scenario": "interrupt-passkey"}

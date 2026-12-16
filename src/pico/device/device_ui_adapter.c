@@ -85,18 +85,25 @@ void fv_device_ui_poll(void) {
         fv_ui_cancel(&ui);
         refresh = false;
     }
-    fv_ui_key key = fv_pico_buttons_poll(ui.fido_generation);
+    bool repeat_wheels = (ui.screen == UI_SECRET || ui.screen == UI_CONFIRM) &&
+                         ui.job.profile == 3 && !ui.fido_done;
+    fv_ui_key key = fv_pico_buttons_poll(ui.fido_generation, repeat_wheels);
 #if FV_DEBUG_BUTTONS
     key = 0; /* Dedicated diagnostic image: test presses never navigate/approve. */
 #endif
     /* Only physical button events renew idle time; host discovery does not. */
-    if(key)fv_session_timeout_local_activity(fv_usb_session_generation());
+    if (key) {
+        fv_session_timeout_local_activity(fv_usb_session_generation());
+        bool deliver = time_us_64() >= startup_until;
 #if FV_TFT_DISPLAY
-    if (key && fv_tft_activity())
-        key = 0; /* A dark-screen press wakes only; never submits a secret or approval. */
+        if (fv_tft_activity())
+            deliver = false; /* A dark-screen press only wakes the display. */
 #endif
-    if (key && time_us_64() >= startup_until)
-        fv_ui_keypress(&ui, key);
+        if (deliver)
+            fv_ui_keypress(&ui, key);
+        else
+            fv_pico_buttons_stop_repeat();
+    }
     if (ui.screen == UI_WAIT && ui.job.op == UI_CREATE) {
         unsigned total = atomic_load(&format_total);
         uint64_t now = time_us_64();

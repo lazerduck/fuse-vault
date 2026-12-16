@@ -1,0 +1,11 @@
+{"bay": "5-1", "elapsed_s": 0.0, "event": "start", "scenario": "complete-interrupted-setup", "serial": "B7ED667998DEE22A"}
+{"elapsed_s": 0.019, "enrollment": 1, "event": "locked", "linux_media_bytes": 0}
+{"attempts": 0, "credential_generation": 0, "elapsed_s": 0.049, "event": "before_setup", "journal_result": 0, "open_result": 0, "pending": false, "status": 1, "token_slot": 1}
+{"elapsed_s": 0.325, "event": "setup_submitted"}
+{"elapsed_s": 8.563, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"attempts": 0, "credential_generation": 1, "elapsed_s": 8.611, "event": "after_setup", "journal_result": 0, "open_result": 0, "pending": false, "status": 2, "token_slot": 1}
+{"elapsed_s": 12.389, "event": "unlocked", "mode": "full"}
+{"blocks": 14311446, "elapsed_s": 19.58, "event": "verified_full_access", "filesystem": "vfat", "linux_media_bytes": 7327460352, "writable": true}
+{"elapsed_s": 21.666, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"attempts": 0, "credential_generation": 1, "elapsed_s": 21.699, "event": "after_relock", "journal_result": 0, "open_result": 0, "pending": false, "status": 2, "token_slot": 1}
+{"elapsed_s": 21.7, "event": "passed", "scenario": "complete-interrupted-setup"}

@@ -1,0 +1,18 @@
+{"elapsed_s": 0.0, "event": "start", "scenario": "smoke", "serial": "B7ED667998DEE22A", "utc": "2026-11-26T22:08:00.135949+00:00"}
+{"disk": "/dev/sda", "elapsed_s": 0.003, "event": "device_found", "mounts": [], "read_only": false, "serial": "B7ED667998DEE22A", "size_bytes": 0, "usb_address": 5, "usb_path": "5-1"}
+{"elapsed_s": 0.018, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 0.092, "event": "power_fixture_ready"}
+{"elapsed_s": 11.59, "event": "unlocked", "mode": "full"}
+{"elapsed_s": 30.39, "event": "previously_synced_file_verified", "name": "fvbench-c98eca5834704df097b5f3e236cec15a.bin", "sha256": "a22a7dcfd09bef90b5fec638ab3ce10b1fb4a12ecaebdde2c3b76ba5d524ac10", "size": 4194304, "source": "build-bench-runner/smoke-live-20261126-02.jsonl"}
+{"elapsed_s": 33.014, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 35.221, "event": "unlocked", "mode": "readonly"}
+{"create_error": "EROFS", "elapsed_s": 56.259, "event": "readonly_verified", "sha256": "a22a7dcfd09bef90b5fec638ab3ce10b1fb4a12ecaebdde2c3b76ba5d524ac10"}
+{"elapsed_s": 58.875, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 61.407, "event": "unlocked", "mode": "passkeys"}
+{"bay": "5-1", "elapsed_s": 61.434, "event": "power_requested", "old_address": 5}
+{"bay": "5-1", "elapsed_s": 67.986, "event": "reconnected", "new_address": 6}
+{"elapsed_s": 69.011, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 71.582, "event": "unlocked", "mode": "full"}
+{"elapsed_s": 90.905, "event": "file_verified_after_cycle", "sha256": "a22a7dcfd09bef90b5fec638ab3ce10b1fb4a12ecaebdde2c3b76ba5d524ac10"}
+{"elapsed_s": 93.891, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 93.903, "event": "passed", "scenario": "smoke"}

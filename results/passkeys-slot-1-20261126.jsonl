@@ -1,0 +1,5 @@
+{"elapsed_s": 0.0, "event": "start", "scenario": "passkeys", "serial": "B7ED667998DEE22A", "utc": "2026-11-26T22:27:17.329512+00:00"}
+{"elapsed_s": 0.02, "event": "supplied_firmware", "sha256": "8aaa7d1ac423b25498741526fccb493afda189cbea248d5988cce4f1328b38a5"}
+{"disk": "/dev/sda", "elapsed_s": 0.023, "event": "device_found", "mounts": [], "read_only": false, "serial": "B7ED667998DEE22A", "size_bytes": 0, "usb_address": 8, "usb_path": "5-1"}
+{"elapsed_s": 0.038, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 0.041, "event": "failed", "reason": "Power fixture preflight failed: sudo: The \"no new privileges\" flag is set, which prevents sudo from running as root.\nsudo: If sudo is running in a container, you may need to adjust the container configuration to disable the flag."}

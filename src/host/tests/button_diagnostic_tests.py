@@ -26,10 +26,76 @@ TEST = r'''
 #include "fuse_vault/pico_buttons.h"
 uint32_t fake_gpio = ~0u;
 uint64_t fake_now;
-static void sample(unsigned mask, uint64_t now) {
+static uint32_t generation;
+static bool repeat_wheels;
+static fv_ui_key sample(unsigned mask, uint64_t now) {
     fake_gpio = ~(mask << 10);
     fake_now = now;
-    (void)fv_pico_buttons_poll(0);
+    return fv_pico_buttons_poll(generation, repeat_wheels);
+}
+static void begin_hold(unsigned mask, fv_ui_key key) {
+    fake_now = 0;
+    generation = 0;
+    fv_pico_buttons_init();
+    assert(!sample(mask, 0));
+    assert(sample(mask, 25000) == key);
+}
+static void wheel_repeat_tests(void) {
+    const fv_ui_key keys[] = {UI_UP, UI_LEFT, UI_DOWN, UI_RIGHT, UI_SELECT, UI_BACK};
+    repeat_wheels = true;
+    for (unsigned i = 0; i < 6; ++i) {
+        unsigned mask = 1u << i;
+        begin_hold(mask, keys[i]);
+        if (keys[i] != UI_UP && keys[i] != UI_DOWN) {
+            assert(!sample(mask, 3000000));
+            continue;
+        }
+        assert(!sample(mask, 424999));
+        assert(sample(mask, 425000) == keys[i]);
+        unsigned steps = 2, last = 425000, first_gap = 0, gap = 0;
+        for (unsigned t = last + 1000; t <= 5000000; t += 1000) {
+            fv_ui_key event = sample(mask, t);
+            if (event) {
+                assert(event == keys[i]);
+                gap = t - last;
+                if (!first_gap) first_gap = gap;
+                assert(gap >= 50000);
+                last = t;
+                ++steps;
+            }
+        }
+        assert(steps >= 50 && gap == 50000 && first_gap > gap);
+        assert(fv_pico_buttons_diagnostics().presses[i] == 1);
+        /* A late poll emits one step. A raw release at the next deadline stops it. */
+        assert(sample(mask, 6000000) == keys[i]);
+        assert(!sample(mask, 6000001));
+        assert(!sample(0, 6050000));
+        assert(!sample(0, 6500000));
+        assert(!sample(mask, 6500001));
+        assert(sample(mask, 6525001) == keys[i]);
+        assert(!sample(mask, 6800000));
+    }
+
+    begin_hold(1, UI_UP);
+    assert(!sample(5, 425000)); /* A chord interrupts even before debounce. */
+    assert(!sample(1, 426000));
+    assert(!sample(1, 1000000));
+
+    begin_hold(1, UI_UP);
+    ++generation;
+    assert(!sample(1, 425000));
+    assert(!sample(1, 1000000));
+
+    begin_hold(1, UI_UP);
+    repeat_wheels = false;
+    assert(!sample(1, 425000));
+    repeat_wheels = true;
+    assert(!sample(1, 1000000));
+
+    begin_hold(1, UI_UP);
+    fv_pico_buttons_stop_repeat(); /* The initial press only woke the display. */
+    assert(!sample(1, 425000));
+    assert(!sample(1, 1000000));
 }
 int main(void) {
     fv_pico_buttons_init();
@@ -69,6 +135,7 @@ int main(void) {
     sample(16, 970000);
     sample(16, 995000);
     assert(fv_pico_buttons_diagnostics().presses[4] == 2);
+    wheel_repeat_tests();
     return 0;
 }
 '''
@@ -87,4 +154,4 @@ with tempfile.TemporaryDirectory() as directory:
                     str(ROOT / 'src/shared/ui/button_input.c'),
                     '-o', str(path / 'test')], check=True)
     subprocess.run([str(path / 'test')], check=True)
-print('PASS: six inputs, debounce, held/released, simultaneous, boot-low and noisy neighbour')
+print('PASS: six inputs, debounce, wheel hold acceleration, release, chords and diagnostics')

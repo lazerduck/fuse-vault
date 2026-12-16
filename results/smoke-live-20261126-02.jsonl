@@ -1,0 +1,9 @@
+{"elapsed_s": 0.0, "event": "start", "scenario": "smoke", "serial": "B7ED667998DEE22A", "utc": "2026-11-26T22:05:43.066147+00:00"}
+{"disk": "/dev/sda", "elapsed_s": 0.003, "event": "device_found", "mounts": [], "read_only": false, "serial": "B7ED667998DEE22A", "size_bytes": 0, "usb_address": 5, "usb_path": "5-1"}
+{"elapsed_s": 0.019, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 0.091, "event": "power_fixture_ready"}
+{"elapsed_s": 16.213, "event": "unlocked", "mode": "full"}
+{"elapsed_s": 25.701, "event": "file_created", "name": "fvbench-c98eca5834704df097b5f3e236cec15a.bin"}
+{"elapsed_s": 38.021, "event": "file_synced", "name": "fvbench-c98eca5834704df097b5f3e236cec15a.bin", "sha256": "a22a7dcfd09bef90b5fec638ab3ce10b1fb4a12ecaebdde2c3b76ba5d524ac10", "size": 4194304}
+{"elapsed_s": 40.878, "event": "cleanup_incomplete", "reason": "[Errno 5] Input/output error"}
+{"elapsed_s": 40.879, "event": "failed", "reason": "[Errno 5] Input/output error"}

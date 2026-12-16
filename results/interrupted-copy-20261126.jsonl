@@ -1,0 +1,17 @@
+{"elapsed_s": 0.0, "event": "start", "scenario": "interrupt-copy", "serial": "B7ED667998DEE22A", "utc": "2026-11-26T22:15:58.118925+00:00"}
+{"disk": "/dev/sda", "elapsed_s": 0.014, "event": "device_found", "mounts": [], "read_only": false, "serial": "B7ED667998DEE22A", "size_bytes": 0, "usb_address": 6, "usb_path": "5-1"}
+{"elapsed_s": 0.028, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 0.098, "event": "power_fixture_ready"}
+{"elapsed_s": 2.72, "event": "unlocked", "mode": "full"}
+{"elapsed_s": 10.86, "event": "control_created", "name": "fvbench-b5aeeadca7334c1bac6fb51781ff3a63.bin"}
+{"elapsed_s": 14.041, "event": "control_synced", "name": "fvbench-b5aeeadca7334c1bac6fb51781ff3a63.bin", "sha256": "49fc42cc87c419156344d056befdf3dc1a2d4ea54e4588b24e4364062861e493", "size": 1048576}
+{"elapsed_s": 14.11, "event": "copy_started", "name": "fvbench-22367f4815274396b253932ce5836946.bin", "planned_bytes": 33554432, "source_seed": "e8c531daccd25febe8f3070037ebae28"}
+{"elapsed_s": 17.196, "event": "copy_in_progress", "synced_bytes": 1048576}
+{"bay": "5-1", "elapsed_s": 17.212, "event": "power_requested", "old_address": 6}
+{"bay": "5-1", "elapsed_s": 23.771, "event": "reconnected", "new_address": 7}
+{"elapsed_s": 24.804, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 24.816, "errno": 19, "event": "copy_interrupted", "synced_bytes": 1048576}
+{"elapsed_s": 27.008, "event": "unlocked", "mode": "readonly"}
+{"control_file": {"matches_source": true, "name": "fvbench-b5aeeadca7334c1bac6fb51781ff3a63.bin", "present": true, "sha256": "49fc42cc87c419156344d056befdf3dc1a2d4ea54e4588b24e4364062861e493", "size": 1048576}, "control_sha256": "49fc42cc87c419156344d056befdf3dc1a2d4ea54e4588b24e4364062861e493", "elapsed_s": 42.704, "event": "recovered_files", "interrupted_file": {"expected_sha256": "30df9e72ce8b3dc3a331c8fae6015977df8fe8e2c76075aa40c0419d7a552978", "matches_source_prefix": true, "name": "fvbench-22367f4815274396b253932ce5836946.bin", "present": true, "sha256": "30df9e72ce8b3dc3a331c8fae6015977df8fe8e2c76075aa40c0419d7a552978", "size": 1048576}}
+{"elapsed_s": 45.672, "enrollment": 2, "event": "locked", "linux_media_bytes": 0}
+{"elapsed_s": 45.684, "event": "passed", "scenario": "interrupt-copy"}

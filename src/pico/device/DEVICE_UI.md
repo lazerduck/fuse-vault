@@ -270,8 +270,10 @@ Artifact: `build-pico-device-ui/v2_device_ui_flip.uf2`.
 `v2_device_ui_methods.uf2` offers three methods at setup:
 
 - **Direction pattern:** 8–64 directions, shown as arrows. Back deletes one input.
-- **Four code wheels:** four values from 00 to 99. Up/Down changes the selected
-  value (wraparound); Left/Right chooses a wheel; Select submits all four.
+- **Four code wheels** each range from 00 to 99 and wrap at either end. Tap
+  Up or Down for one step, or hold through a short pause to move faster.
+  Release to stop on the current value. Left and Right choose a wheel, and
+  Select submits all four.
 - **Four words:** the stable 64-word V1 list, with three four-way choices per word.
   Arrows choose a range/subrange/word. Back undoes a choice or removes the last
   word. After four words, Select submits; an arrow restarts entry from that word
