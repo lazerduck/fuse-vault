@@ -3,8 +3,7 @@
 Firmware uses the bounded storage callbacks in `fido_engine.h` with
 `fv_fido_journal` from `fido_journal.h`. The 824 KiB filesystem stays on SD; no
 complete plaintext image is allocated. The 1 MiB private region and USB geometry
-are unchanged. See [format, migration and recovery](../../../docs/AI/v2-fido-storage.md)
-and [user-visible behaviour](../../../docs/FIDO2.md).
+are unchanged. See [storage and recovery](../../../docs/FIDO2.md#sd-backed-credential-storage).
 
 The engine supports 512 resident slots, built-in UV, physical approval, zero
 signature counters, host credential management and local management. SD callbacks
@@ -13,9 +12,8 @@ credential changes or media replacement. A storage failure faults the session.
 Record views have function-scoped ownership; verification tokens have dedicated
 session buffers. No API returns a borrowed pointer into SD storage.
 
-The old RAM-image/snapshot API is retained for compatibility tests and migration
-fixture generation, not firmware operation. Never use it to write a converted
-card. Import provenance remains in
+Firmware opens only the current encrypted journal. The standalone engine tests
+also use a synthetic in-memory filesystem. Import provenance remains in
 [the vendor notes](../../../third_party/pico_fido/README.fuse-vault.md).
 
 ## Build and test

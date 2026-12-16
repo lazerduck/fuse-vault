@@ -5,6 +5,11 @@ The project is pre-alpha. Backward compatibility between development versions is
 
 For the verified build status, next board session and remaining release work, start with the [path to production](docs/ProductionReadiness.md).
 
+**Compatibility note · December 2026.** Current journal-based passkey stores
+continue to work without a reset. Automatic conversion of older 64 KiB and
+128 KiB passkey stores has been removed. See [FIDO storage](docs/FIDO2.md#sd-backed-credential-storage)
+before updating an older development unit.
+
 ## Philosophy
 Fuse Vault is built around the principle of Trust. Every aspect of Fuse Vault needed to be as open source, inspectable and trustable by the user as possible. The intention was to create a device that could be trusted rather than a device that had to be trusted. Specifically in contrast to things like a TPM. To achieve this, Fuse Vault has used open source hardware where possible and all the software is also open source, inspectable and customizable. Additionally, where trust can't be 100% confirmed, we instead take whatever measures we can to get as close as possible to something we can trust. For example, when encrypting data, we allow users to establish a stack of algorithms each with a varied provenance.
 

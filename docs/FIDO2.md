@@ -51,7 +51,7 @@ cleared when the FIDO session closes.
 
 The existing 1 MiB reservation contains an 824 KiB filesystem, 55 KiB of sector
 authentication metadata, a 128 KiB redo journal and 17 KiB for control records and
-migration workspace. USB geometry is unchanged. The engine supports 512 resident
+reserved space. USB geometry is unchanged. The engine supports 512 resident
 slots; available bytes and fragmentation can limit unusually large records.
 The desktop journal test fills all 512 slots using distinct sites, 64-byte user
 IDs and 100-character account/display names, then checks reopen, signatures,
@@ -84,12 +84,11 @@ closing and reopening the session. Soldered storage does not provide cryptograph
 freshness. Changing the vault credential preserves the VMK and passkeys.
 Destroying the enrollment token removes the device's ability to recover the VMK.
 
-On first FIDO access after unlock, firmware automatically converts authenticated
-64 KiB or 128 KiB snapshots. It stages the original encrypted snapshot in unused
-space, commits a migration marker, then relocates filesystem links into the larger
-image. Credential payloads and engine wrapping keys are preserved. Interrupted
-migration resumes from the staged source. **Do not downgrade firmware after this
-conversion.** A failed open never automatically creates a fresh store.
+Only the current journal format is supported. Existing journal stores need no
+conversion or re-enrollment. The firmware refuses older 64 KiB and 128 KiB
+snapshots and unfinished migrations without automatically rewriting the card.
+Before retiring an older device, arrange another sign-in method for each account.
+A fresh FIDO store requires registering replacement passkeys.
 
 ## Viewing, deleting and resetting
 

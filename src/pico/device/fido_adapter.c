@@ -17,7 +17,8 @@
  * Prompt fields have exactly one owner at each atomic state transition. */
 static fv_fido_hid_t hid;
 static atomic_bool busy,cancel,disconnected;
-static atomic_uint done,enumerated_at;
+static atomic_uint done;
+static _Atomic uint64_t enumerated_at;
 static atomic_bool enumerated;
 static uint8_t response[FV_FIDO_ENGINE_RESPONSE_SIZE];
 static atomic_bool prompt_abort;
@@ -56,7 +57,9 @@ static uint8_t uv_policy;
 static bool fido_authorized(void){
     return !fv_usb_session_invalidated() && fv_fido_vault()->unlocked && fv_access_fido(fv_fido_access_mode());
 }
-static uint32_t now(void *context){(void)context;return (uint32_t)(time_us_64()/1000);}
+static uint64_t now_ms(void){return time_us_64()/1000;}
+/* The HID and engine interfaces use short, modular protocol timers. */
+static uint32_t protocol_ms(void *context){(void)context;return (uint32_t)now_ms();}
 bool fv_fido_busy(void){return atomic_load(&busy);}
 bool fv_fido_disk_available(void){unsigned s=atomic_load(&prompt_state);return s==1 || s==2;}
 bool fv_fido_cancelled(void *ctx){
@@ -66,14 +69,14 @@ bool fv_fido_cancelled(void *ctx){
     return atomic_load(&cancel) || invalidated || fv_usb_session_invalidated();
 }
 void fv_fido_disconnect(void){atomic_store(&cancel,true);atomic_store(&disconnected,true);atomic_store(&enumerated,false);}
-void tud_mount_cb(void){atomic_store(&enumerated_at,now(NULL));atomic_store(&enumerated,true);}
+void tud_mount_cb(void){atomic_store(&enumerated_at,now_ms());atomic_store(&enumerated,true);}
 void fv_fido_close(void){
     fv_fido_verification_clear(&verification);
     if(executing){invalidated=true;return;}
     if(engine_open)fv_fido_engine_close();
     engine_open=false;fv_fido_journal_close(&store);
 }
-void fv_fido_unlocked(void){fv_fido_verification_begin(&verification,now(NULL));}
+void fv_fido_unlocked(void){fv_fido_verification_begin(&verification,now_ms());}
 void fv_fido_ui_poll(fv_ui *ui){
     unsigned state=atomic_load(&prompt_state);
     if(state==1){
@@ -95,9 +98,9 @@ void fv_fido_ui_poll(fv_ui *ui){
 static bool ask(bool secret,uint16_t profile){
     memset(&prompt,0,sizeof(prompt));prompt.secret=secret;prompt.profile=profile;
     snprintf(prompt.label,sizeof(prompt.label),"%s",request_label);
-    atomic_store(&prompt_abort,false);atomic_store(&prompt_state,1);uint32_t start=now(NULL);
+    atomic_store(&prompt_abort,false);atomic_store(&prompt_state,1);uint64_t start=now_ms();
     while(atomic_load(&prompt_state)!=3){
-        if(fv_fido_cancelled(NULL) || (uint32_t)(now(NULL)-start)>=60000)atomic_store(&prompt_abort,true);
+        if(fv_fido_cancelled(NULL) || now_ms()-start>=60000)atomic_store(&prompt_abort,true);
         fv_fido_pump();tight_loop_contents();
     }
     bool ok=atomic_load(&prompt_state)==3 && prompt.approved && !fv_fido_cancelled(NULL);
@@ -113,13 +116,13 @@ static bool verify(void *ctx,const uint8_t *rp){
     if(fv_fido_cancelled(NULL))return false;
     fv_access_mode mode=fv_fido_access_mode();
     if(mode!=FV_ACCESS_LOCKED && !fido_authorized())return false;
-    if(fido_authorized() && fv_fido_verification_use_policy(&verification,now(NULL),rp,(fv_fido_uv_policy)uv_policy))return true;
+    if(fido_authorized() && fv_fido_verification_use_policy(&verification,now_ms(),rp,(fv_fido_uv_policy)uv_policy))return true;
     uint16_t profile=fv_fido_profile();
     bool ok=profile>=2 && profile<=4 && ask(true,profile);
     if(ok)ok=fv_fido_verify_secret(prompt.value,prompt.length)==0;
     fv_ui_wipe(prompt.value,sizeof(prompt.value));prompt.length=0;
     if(!ok || !fido_authorized() || fv_fido_cancelled(NULL)){fv_fido_verification_clear(&verification);return false;}
-    fv_fido_unlocked();return fv_fido_verification_use_policy(&verification,now(NULL),rp,(fv_fido_uv_policy)uv_policy);
+    fv_fido_unlocked();return fv_fido_verification_use_policy(&verification,now_ms(),rp,(fv_fido_uv_policy)uv_policy);
 }
 static int presence(void *ctx){(void)ctx;return fido_authorized() && ask(false,0)?0:2;}
 static bool commit_disk(void *ctx){
@@ -139,7 +142,7 @@ static uint8_t retries(void *ctx){
     uint32_t remaining=state.policy.max_attempts>state.attempts?state.policy.max_attempts-state.attempts:0;
     return remaining>255?255:(uint8_t)remaining;
 }
-static bool reset_allowed(void *ctx){(void)ctx;return atomic_load(&enumerated) && (uint32_t)(now(NULL)-atomic_load(&enumerated_at))<10000;}
+static bool reset_allowed(void *ctx){(void)ctx;return atomic_load(&enumerated) && now_ms()-atomic_load(&enumerated_at)<10000;}
 static bool local(void *ctx){(void)ctx;return (!executing || !fv_fido_cancelled(NULL)) && fido_authorized();}
 /* Display only bounded printable RP IDs. Refuse ambiguous/truncated labels.
  * This is host-supplied RP context, not independently verified browser origin. */
@@ -168,7 +171,7 @@ static bool ensure_engine(void){
         if(fv_fido_journal_open(&store,fv_fido_vault())!=0)return false;
         fv_fido_engine_ops_t ops={.random=fv_fido_random,.storage_context=&store,.storage_bytes=FV_FIDO_DISK_BYTES,
             .storage_read=fv_fido_journal_read,.storage_write=fv_fido_journal_write,
-            .storage_commit=commit_disk,.storage_reset=fv_fido_journal_reset,.presence=presence,.millis=now,
+            .storage_commit=commit_disk,.storage_reset=fv_fido_journal_reset,.presence=presence,.millis=protocol_ms,
             .verify_user=verify,.uv_retries=retries,.cancelled=fv_fido_cancelled,.reset_allowed=reset_allowed,.local_authorized=local};
 #if FV_DEBUG_SCREEN
         ops.storage_write=observe_journal_write;
@@ -291,7 +294,7 @@ void fv_fido_poll(void){
     }
     if(discard)return;
     if(hid.cancelled)atomic_store(&cancel,true);
-    fv_fido_hid_tick(&hid,now(NULL));
+    fv_fido_hid_tick(&hid,protocol_ms(NULL));
     if(hid.pending && !fv_fido_busy() && !atomic_load(&fv_ui_maintenance) && fv_usb_worker_idle()){
         if(!(hid.rx_size==1 && hid.rx[0]==4) && !fv_device_ui_fido_available()){
             const uint8_t denied=0x27;
@@ -301,7 +304,7 @@ void fv_fido_poll(void){
         fv_command c={0};c.fido=true;
         atomic_store(&cancel,hid.cancelled);atomic_store(&busy,true);
         if(queue_try_add(&commands,&c)){
-            hid.pending=false;keepalive_at=now(NULL);
+            hid.pending=false;keepalive_at=protocol_ms(NULL);
         }
         else atomic_store(&busy,false);
     }
@@ -316,11 +319,11 @@ void fv_fido_poll(void){
     uint8_t report[64];
     if(hid.control_pending){if(tud_hid_report(0,hid.control_report,64))hid.control_pending=false;}
     else if(fv_fido_hid_peek(&hid,report)){if(tud_hid_report(0,report,64)){fv_fido_hid_sent(&hid);if(!hid.transmitting)response_scoped=false;}}
-    else if(hid.processing && (uint32_t)(now(NULL)-keepalive_at)>=50){
+    else if(hid.processing && (uint32_t)(protocol_ms(NULL)-keepalive_at)>=50){
         memset(report,0,sizeof(report));uint32_t c=hid.active_channel;
         report[0]=c>>24;report[1]=c>>16;report[2]=c>>8;report[3]=c;report[4]=0xbb;report[6]=1;
         report[7]=atomic_load(&prompt_state)?2:1;
-        if(tud_hid_report(0,report,64))keepalive_at=now(NULL);
+        if(tud_hid_report(0,report,64))keepalive_at=protocol_ms(NULL);
     }
 }
 
@@ -328,5 +331,5 @@ const uint8_t *tud_hid_descriptor_report_cb(uint8_t instance){(void)instance;ret
 uint16_t tud_hid_get_report_cb(uint8_t i,uint8_t id,hid_report_type_t type,uint8_t *buffer,uint16_t length){(void)i;(void)id;(void)type;(void)buffer;(void)length;return 0;}
 void tud_hid_set_report_cb(uint8_t i,uint8_t id,hid_report_type_t type,const uint8_t *buffer,uint16_t length){
     (void)i;if(id || type!=HID_REPORT_TYPE_OUTPUT || length!=64 || discard)return;
-    fv_fido_hid_receive(&hid,buffer,now(NULL));if(hid.cancelled)atomic_store(&cancel,true);
+    fv_fido_hid_receive(&hid,buffer,protocol_ms(NULL));if(hid.cancelled)atomic_store(&cancel,true);
 }

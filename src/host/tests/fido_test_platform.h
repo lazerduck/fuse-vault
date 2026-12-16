@@ -1,7 +1,7 @@
 #ifndef FV_FIDO_TEST_PLATFORM_H
 #define FV_FIDO_TEST_PLATFORM_H
 /* Test-only file-backed media and in-memory authority. Never firmware sources. */
-#include "fuse_vault/fido_store.h"
+#include "fuse_vault/fido_journal.h"
 #include <stdio.h>
 #define FV_TEST_CAPACITY 2300u
 typedef struct {

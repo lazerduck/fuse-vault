@@ -3,7 +3,7 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
-/* Test-only access to the legacy writer constructs both historical formats. */
+/* Exercise authenticated control records using the private journal writer. */
 #include "../../shared/fido/store.c"
 
 static fv_fido_fixture f;
@@ -65,31 +65,23 @@ static void reset_faults(void){
     }
     printf("Destructive reset: every write/sync interruption (%u/%u), preserved policy\n",writes,syncs);
 }
-static void migration_faults(unsigned bytes){
+static void unsupported_store(void){
     fv_fido_journal_close(&j);
-    /* Restore a card with no new-format controls and a valid legacy 128K image. */
-    uint8_t p[512];memset(p,0xa5,512);
-    for(unsigned i=16;i<2064;i++)assert(f.device.ops->write(&f.device,i,1,p)==FV_BLOCK_OK);
-    uint8_t *image=malloc(FV_FIDO_STORE_BYTES);assert(image);fv_fido_store legacy={0};
-    assert(!fv_fido_store_initialize(&legacy,&f.vault,true,image));
-    /* Empty filesystem roots with a real record whose list links must relocate. */
-    unsigned rom=bytes-12,data=rom-16384-8,record=data-16;
-    memset(image+rom,0,12);memset(image+data,0,8);memset(image+record,0,16);
-    uint32_t a=4096+record,b=4096+data;memcpy(image+data,&a,4);memcpy(image+record+4,&b,4);
-    image[record+8]=0x23;image[record+9]=0x11;image[record+10]=4;memcpy(image+record+12,"test",4);
-    snapshot source={.generation=2,.bank=1,.image_bytes=bytes};
-    assert(!write_snapshot(&f.vault,&source,image));fv_fido_store_close(&legacy);free(image);save();fv_fido_fixture_io_reset(&f);
-    assert(!fv_fido_journal_open(&j,&f.vault));unsigned writes=f.writes,syncs=f.syncs;
-    for(unsigned mode=0;mode<2;mode++)for(unsigned n=1;n<=(mode?syncs:writes);n++){
-        restore();fv_fido_fixture_io_reset(&f);
-        if(mode)f.fail_sync=n;else{f.fail_write=n;f.tear_bytes=n%3?257:4095;}
-        (void)fv_fido_journal_open(&j,&f.vault);recover(n%2);
-        unsigned target=FV_FIDO_DISK_BYTES-12-16384-8;
-        assert(fv_fido_journal_read(&j,target,p,4));memcpy(&a,p,4);assert(a==4096+target-16);
-        assert(fv_fido_journal_read(&j,target-16,p,16));memcpy(&b,p+4,4);assert(b==4096+target && !memcmp(p+12,"test",4));
-        outside();
-    }
-    printf("Startup migration %uK: every write/sync interruption (%u/%u), relocated links and payload\n",bytes/1024,writes,syncs);
+    fv_fido_fixture_io_reset(&f);
+    assert(fv_fido_journal_open(&j,&f.vault)!=0 && !j.ready && !f.writes);
+    assert(fv_fido_journal_initialize(&j,&f.vault,true)==0);
+    /* A pending obsolete transaction cannot fall back to the older clean slot. */
+    j_control obsolete={.state=3,.policy=-1};
+    assert(!j_control_write(&j,&obsolete));
+    fv_fido_fixture_io_reset(&f);
+    assert(fv_fido_journal_open(&j,&f.vault)!=0 && !j.ready && !f.writes);
+    /* A newer clean record supersedes that obsolete slot. */
+    assert(!j_bind(&j,&f.vault));
+    j.sequence=obsolete.seq;
+    j_control clean={.state=J_CLEAN,.policy=-1};
+    assert(!j_control_write(&j,&clean));
+    assert(!fv_fido_journal_open(&j,&f.vault));
+    fv_fido_journal_close(&j);
 }
 static void corruption_and_recovery(void){
     assert(!fv_fido_journal_initialize(&j,&f.vault,true));save();
@@ -125,6 +117,6 @@ static void corruption_and_recovery(void){
 int main(void){
     const uint16_t algorithms[4]={1};fv_fido_fixture_init(&f,algorithms,1);
     baseline=malloc(FV_TEST_CAPACITY*512);assert(baseline);
-    journal_faults();reset_faults();migration_faults(131072);migration_faults(65536);corruption_and_recovery();
+    unsupported_store();journal_faults();reset_faults();corruption_and_recovery();
     fv_fido_journal_close(&j);fv_fido_fixture_close(&f);free(baseline);
 }

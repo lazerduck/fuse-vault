@@ -34,9 +34,9 @@ typedef struct {
     void *context;
 } fv_fido_engine_ops_t;
 /* With storage callbacks, pass NULL for store; reads/writes are bounded by
- * storage_bytes and share storage_context. Otherwise the legacy test image
+ * storage_bytes and share storage_context. Otherwise the host test image
  * is caller-owned, writable and exclusively held until close (which wipes
- * it). Caller explicitly supplies a fresh all-FF image or authenticated snapshot.
+ * it). The host fixture supplies a fresh or previously committed test image.
  * root is a separately derived FIDO wrapping key, NEVER the VMK/OTP root.
  * Failed commit/RNG faults the instance; close and recover before further use. */
 bool fv_fido_engine_open(uint8_t store[FV_FIDO_STORE_BYTES],

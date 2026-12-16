@@ -3,12 +3,12 @@
 #include "vault_tests.c"
 #undef main
 #include "vault_filesystem.h"
-#include "fuse_vault/fido_store.h"
+#include "fuse_vault/fido_journal.h"
 #include "ff.h"
 #include "diskio.h"
 
 static alignas(4) uint8_t workspace[32768];
-static uint8_t fido_image[FV_FIDO_STORE_BYTES];
+static fv_fido_journal store;
 static fixture *mounted;
 static unsigned setup_calls, failure_phase;
 static int setup_contents(fv_vault *v,void *context){
@@ -18,8 +18,8 @@ static int setup_contents(fv_vault *v,void *context){
     int r=fv_vault_format_fat32(v,workspace,sizeof(workspace));
     if(r)return r;
     if(failure_phase==2)f->fail_sync=f->syncs+1;
-    r=fv_fido_store_prepare_new(v,fido_image);
-    CHECK(zero(fido_image,sizeof(fido_image)));
+    r=fv_fido_journal_prepare_new(&store,v);
+    CHECK(zero(&store,sizeof(store)));
     return failure_phase==3?-1:r; /* Interruption before activation. */
 }
 static void new_fixture(fixture *f){
@@ -78,12 +78,13 @@ static void export_partition(fixture *f,const char *path){
 int main(int argc,char **argv){
     fixture f;new_fixture(&f);CHECK(create_ready(&f)==FV_VAULT_OK);CHECK(setup_calls==1);
     CHECK(unlock(&f,password,sizeof(password)-1)==FV_VAULT_OK);
-    fv_fido_store store={0};CHECK(fv_fido_store_open(&store,&f.session,fido_image)==FV_FIDO_STORE_OK);
-    CHECK(fido_image[0]==255);memset(fido_image,0x39,sizeof(fido_image));
-    CHECK(fv_fido_store_commit(&store,fido_image)==FV_FIDO_STORE_OK);fv_fido_store_close(&store);
+    uint8_t value=0;CHECK(!fv_fido_journal_open(&store,&f.session));
+    CHECK(fv_fido_journal_read(&store,0,&value,1) && value==255);
+    value=0x39;CHECK(fv_fido_journal_write(&store,0,&value,1));
+    CHECK(fv_fido_journal_commit(&store));fv_fido_journal_close(&store);
     /* Neither automatic initializer is allowed to erase an active vault. */
     CHECK(fv_vault_format_fat32(&f.session,workspace,sizeof(workspace))!=0);
-    CHECK(fv_fido_store_prepare_new(&f.session,fido_image)==FV_FIDO_STORE_LOCKED);
+    CHECK(fv_fido_journal_prepare_new(&store,&f.session)!=0);
     CHECK(create_ready(&f)==FV_VAULT_DENIED && setup_calls==1);
     mounted=&f;FATFS fs;FIL file;UINT n;
     CHECK(f_mount(&fs,"0:",1)==FR_OK);CHECK(fs.fs_type==FS_FAT32 && fs.n_fats==2);
@@ -94,8 +95,8 @@ int main(int argc,char **argv){
     CHECK(f_mount(&fs,"0:",1)==FR_OK);CHECK(f_open(&file,"0:/FIRST.TXT",FA_READ)==FR_OK);
     char text[16]={0};CHECK(f_read(&file,text,sizeof(text),&n)==FR_OK && n==12);
     CHECK(!memcmp(text,"Ready to use",12));CHECK(f_close(&file)==FR_OK);CHECK(f_mount(NULL,"0:",0)==FR_OK);
-    CHECK(fv_fido_store_open(&store,&f.session,fido_image)==FV_FIDO_STORE_OK && fido_image[0]==0x39);
-    fv_fido_store_close(&store);export_partition(&f,argc>1?argv[1]:NULL);mounted=NULL;finish(&f);
+    CHECK(!fv_fido_journal_open(&store,&f.session) && fv_fido_journal_read(&store,0,&value,1) && value==0x39);
+    fv_fido_journal_close(&store);export_partition(&f,argc>1?argv[1]:NULL);mounted=NULL;finish(&f);
     /* Both filesystem and FIDO write/sync failures leave setup retryable. */
     for(failure_phase=1;failure_phase<=3;failure_phase++){
         new_fixture(&f);CHECK(create_ready(&f)==FV_VAULT_IO);
@@ -104,8 +105,8 @@ int main(int argc,char **argv){
         f.fail_sync=0;unsigned phase=failure_phase;failure_phase=0;
         CHECK(create_ready(&f)==FV_VAULT_OK);failure_phase=phase;
         CHECK(unlock(&f,password,sizeof(password)-1)==FV_VAULT_OK);
-        CHECK(fv_fido_store_open(&store,&f.session,fido_image)==FV_FIDO_STORE_OK);
-        fv_fido_store_close(&store);finish(&f);
+        CHECK(!fv_fido_journal_open(&store,&f.session));
+        fv_fido_journal_close(&store);finish(&f);
     }
     /* Too-small media fails without ever making an unusable vault ACTIVE. */
     failure_phase=0;init(&f);f.platform.initialize_contents=setup_contents;f.platform.initialize_context=&f;

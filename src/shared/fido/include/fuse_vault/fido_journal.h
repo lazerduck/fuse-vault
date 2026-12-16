@@ -1,10 +1,12 @@
 #ifndef FV_FIDO_JOURNAL_H
 #define FV_FIDO_JOURNAL_H
-#include "fuse_vault/fido_store.h"
+#include "fuse_vault/vault.h"
+#include "fuse_vault/fido_engine.h"
+#define FV_FIDO_REGION_BASE 16u
 #define FV_FIDO_DISK_BYTES (824u*1024u)
 #define FV_FIDO_JOURNAL_ENTRIES 128u
 /* Serialized owner. Close before vault lock, media change or credential change.
- * Open recovers committed transactions and migrates authenticated legacy stores.
+ * Open recovers committed transactions and rejects unsupported formats.
  * Uncommitted writes are discarded on close. No plaintext image is retained. */
 typedef struct {
     const fv_vault *vault;

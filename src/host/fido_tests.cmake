@@ -34,8 +34,6 @@ target_link_libraries(fido_engine_tests PRIVATE fv_fido_engine fv_fido_store Ope
 target_compile_options(fido_engine_tests PRIVATE -UNDEBUG)
 target_link_options(fido_engine_tests PRIVATE -Wl,--gc-sections)
 add_test(NAME fido_engine COMMAND fido_engine_tests)
-add_test(NAME fido_image_migration COMMAND ${Python3_EXECUTABLE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_image_migration_tests.py $<TARGET_FILE:fido_engine_tests>)
 execute_process(COMMAND ${Python3_EXECUTABLE} -c "import fido2, cryptography"
   RESULT_VARIABLE FV_FIDO_CLIENT_MISSING OUTPUT_QUIET ERROR_QUIET)
 if(FV_FIDO_CLIENT_MISSING)
@@ -44,31 +42,17 @@ endif()
 add_test(NAME fido_web_http COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_web_http_tests.py)
 add_test(NAME fido_web COMMAND ${Python3_EXECUTABLE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_web_tests.py $<TARGET_FILE:fido_encrypted_engine_tests>)
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_web_tests.py $<TARGET_FILE:fido_journal_peer>)
 set_tests_properties(fido_web PROPERTIES TIMEOUT 120)
 add_test(NAME fido_engine_reference COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_engine_reference_tests.py
   $<TARGET_FILE:fido_engine_tests>)
-add_executable(fido_encrypted_engine_tests tests/fido_engine_tests.c)
-target_compile_definitions(fido_encrypted_engine_tests PRIVATE FV_FIDO_ENCRYPTED_TEST=1)
-target_compile_options(fido_encrypted_engine_tests PRIVATE -UNDEBUG)
-target_link_libraries(fido_encrypted_engine_tests PRIVATE fv_fido_engine fido_test_platform OpenSSL::Crypto)
-target_link_options(fido_encrypted_engine_tests PRIVATE -Wl,--gc-sections)
-add_test(NAME fido_encrypted_engine COMMAND fido_encrypted_engine_tests)
-add_test(NAME fido_encrypted_reference COMMAND ${Python3_EXECUTABLE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_engine_reference_tests.py
-  $<TARGET_FILE:fido_encrypted_engine_tests> --encrypted)
-set_tests_properties(fido_engine fido_engine_reference fido_store
-  fido_encrypted_engine fido_encrypted_reference PROPERTIES TIMEOUT 120)
+set_tests_properties(fido_engine fido_engine_reference PROPERTIES TIMEOUT 120)
 
 add_executable(fido_journal_peer tests/fido_journal_peer.c)
 target_compile_options(fido_journal_peer PRIVATE -UNDEBUG)
 target_link_libraries(fido_journal_peer PRIVATE fv_fido_engine fido_test_platform OpenSSL::Crypto)
+add_test(NAME fido_encrypted_engine COMMAND fido_journal_peer)
 add_test(NAME fido_journal_reference COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_journal_reference_tests.py $<TARGET_FILE:fido_journal_peer>)
 set_tests_properties(fido_journal_reference PROPERTIES TIMEOUT 900)
-add_executable(fido_journal_tests tests/fido_journal_tests.c)
-target_compile_options(fido_journal_tests PRIVATE -UNDEBUG -Wall -Wextra -Werror)
-target_link_libraries(fido_journal_tests PRIVATE fido_test_platform)
-add_test(NAME fido_journal_interruptions COMMAND fido_journal_tests)
-set_tests_properties(fido_journal_interruptions PROPERTIES TIMEOUT 1800)

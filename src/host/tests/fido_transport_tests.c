@@ -44,7 +44,7 @@ static void verification_tests(void){
     assert(fv_fido_verification_use(&v,30099,a));assert(fv_fido_verification_use(&v,600099,a));
     assert(!fv_fido_verification_use(&v,600100,a));fv_fido_verification_begin(&v,100);
     assert(!fv_fido_verification_use(&v,30100,a));fv_fido_verification_begin(&v,UINT32_MAX-10);
-    assert(fv_fido_verification_use(&v,5,a));assert(!fv_fido_verification_use(&v,6,b));
+    assert(fv_fido_verification_use(&v,UINT64_C(4294967301),a));assert(!fv_fido_verification_use(&v,UINT64_C(4294967302),b));
     fv_fido_verification_begin(&v,1);assert(fv_fido_verification_use(&v,2,NULL));
     assert(fv_fido_verification_use(&v,3,a));assert(!fv_fido_verification_use(&v,4,b));
     fv_fido_verification_clear(&v);assert(!v.valid && !v.bound);
@@ -55,6 +55,12 @@ static void verification_tests(void){
     assert(!fv_fido_verification_use_policy(&v,30000002,b,FV_FIDO_UV_SESSION));
     fv_fido_verification_begin(&v,1);
     assert(!fv_fido_verification_use_policy(&v,2,b,(fv_fido_uv_policy)2));
+    const uint64_t period=UINT64_C(1)<<32;
+    fv_fido_verification_begin(&v,100);
+    assert(!fv_fido_verification_use(&v,period+101,a));
+    fv_fido_verification_begin(&v,period+100);
+    assert(fv_fido_verification_use(&v,period+101,a));
+    assert(!fv_fido_verification_use(&v,2*period+102,a));
     puts("UV strict/session modes, age, RP binding, clear and clock wrap passed");
 }
 int main(void){hid_tests();verification_tests();}

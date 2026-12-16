@@ -12,7 +12,8 @@ static uint32_t access_generation=1;
 static bool transport_invalidated;
 queue_t commands,ui_responses,storage_responses;
 atomic_bool fv_ui_maintenance;
-static uint32_t clock_ms=100;
+static uint64_t clock_ms=100;
+#include <inttypes.h>
 static bool command_queued,approval=true,cancel_prompt,wrong_secret,reset_queued,late_cancel,early_cancel,local_flow,local_race;
 static bool lock_after_worker,lock_after_report,fragment_test;
 static bool timeout_prompt,timeout_before_verify,timeout_after_worker,timeout_after_report;
@@ -98,6 +99,15 @@ static void begin_local_unlock(void){
     ui.job.secret[0]=UI_DOWN;ui.job.length=1;
 }
 int main(void){
+    clock_ms=(UINT64_C(1)<<32)-100;
+    tud_mount_cb();
+    clock_ms+=9999;
+    assert(reset_allowed(NULL));
+    ++clock_ms;
+    assert(!reset_allowed(NULL));
+    clock_ms=(UINT64_C(2)<<32)-99;
+    assert(!reset_allowed(NULL));
+    clock_ms=100;
     const uint16_t alg[4]={1,2};fv_fido_fixture_init(&fixture,alg,2);fv_ui_init(&ui);
     assert(!fv_fido_initialize());fv_fido_poll();connect_device();char line[8192];
     while(fgets(line,sizeof(line),stdin)){
@@ -171,7 +181,7 @@ int main(void){
         else if(!strcmp(line,"uncancel\n")){cancel_prompt=false;puts("ok");}
         else if(!strcmp(line,"wrong\n")){wrong_secret=true;puts("ok");}
         else if(!strcmp(line,"correct\n")){wrong_secret=false;puts("ok");}
-        else if(!strncmp(line,"time ",5)){assert(sscanf(line+5,"%u",&clock_ms)==1);puts("ok");}
+        else if(!strncmp(line,"time ",5)){assert(sscanf(line+5,"%" SCNu64,&clock_ms)==1);puts("ok");}
         else if(!strncmp(line,"advance ",8)){unsigned ms;assert(sscanf(line+8,"%u",&ms)==1);clock_ms+=ms;puts("ok");}
         else if(!strcmp(line,"counts\n")){printf("%u %u %u\n",approvals,verifications,fixture.authority.attempts);}
         else if(!strcmp(line,"attempt-limit-off\n")){

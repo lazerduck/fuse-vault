@@ -57,32 +57,7 @@ def capacity(executable):
         dev.close()
 
 
-def migration(executable):
-    dev = Device(executable)
-    try:
-        dev.control('make-legacy')
-        ctap = Ctap2(dev)
-        challenge = hashlib.sha256(b'migration').digest()
-        keys = []
-        for resident in (True, False):
-            result = ctap.make_credential(challenge, {'id': 'migration.example'},
-                {'id': bytes([resident]), 'name': 'existing account'},
-                [{'type': 'public-key', 'alg': -7}], options={'rk': resident, 'uv': True})
-            keys.append(result.auth_data.credential_data)
-        dev.control('migrate')
-        dev.control('reopen')
-        ctap = Ctap2(dev)
-        for key in keys:
-            assertion = ctap.get_assertion('migration.example', challenge,
-                allow_list=[{'type': 'public-key', 'id': key.credential_id}], options={'uv': True})
-            key.public_key.verify(bytes(assertion.auth_data)+challenge, assertion.signature)
-        print('Automatic snapshot migration preserves resident and nonresident signatures', flush=True)
-    finally:
-        dev.close()
-
-
 if __name__ == '__main__':
     for protocol in (PinProtocolV1, PinProtocolV2):
         exercise(sys.argv[1], protocol, True)
-    migration(sys.argv[1])
     capacity(sys.argv[1])
