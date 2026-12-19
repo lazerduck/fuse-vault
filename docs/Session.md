@@ -22,6 +22,12 @@ a screen option. FIDO reverification cannot broaden them. Vault-wide credential,
 security-settings and erase actions require Full access; FIDO management remains
 available in either FIDO-capable mode.
 
+The experimental [Local accounts](Accounts.md) mode grants only local account
+management, explicitly approved keyboard output and password transfer.
+Its temporary USB disk is a separate RAM buffer identified by a fresh media
+serial. Closing it clears the buffer. Locking also cancels keyboard output.
+USB traffic to this disk cannot refresh the inactivity timer.
+
 Changing mode requires locking and unlocking again. Commands and transfer batches
 are tied to a session generation so queued work cannot cross into a new session.
 Mode and cached permissions are cleared on invalidation together with the session

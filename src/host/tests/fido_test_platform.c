@@ -70,7 +70,11 @@ void fv_fido_fixture_change(fv_fido_fixture *f){
     f->credential_changed=true;fv_fido_fixture_unlock(f);
 }
 void fv_fido_fixture_init(fv_fido_fixture *f,const uint16_t algorithms[4],unsigned layers){
+    fv_fido_fixture_init_seed(f,algorithms,layers,0);
+}
+void fv_fido_fixture_init_seed(fv_fido_fixture *f,const uint16_t algorithms[4],unsigned layers,unsigned seed){
     memset(f,0,sizeof(*f));f->media=tmpfile();assert(f->media);f->present=true;
+    f->entropy=seed;
     f->durable=malloc(FV_TEST_CAPACITY*512u);assert(f->durable);
     uint8_t sector[512];memset(sector,0xa5,sizeof(sector));
     for(unsigned i=0;i<FV_TEST_CAPACITY;i++)assert(fwrite(sector,512,1,f->media)==1);

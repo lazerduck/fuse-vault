@@ -50,8 +50,9 @@ in RAM, rather than a complete filesystem image. Buffers and derived keys are
 cleared when the FIDO session closes.
 
 The existing 1 MiB reservation contains an 824 KiB filesystem, 55 KiB of sector
-authentication metadata, a 128 KiB redo journal and 17 KiB for control records and
-reserved space. USB geometry is unchanged. The engine supports 512 resident
+authentication metadata, a 128 KiB redo journal, 1 KiB of controls and 16 KiB
+reserved for [local accounts](Accounts.md). File volume geometry is unchanged.
+The engine supports 512 resident
 slots; available bytes and fragmentation can limit unusually large records.
 The desktop journal test fills all 512 slots using distinct sites, 64-byte user
 IDs and 100-character account/display names, then checks reopen, signatures,
@@ -109,3 +110,41 @@ behaviour. Reset is logical removal, not a promise of forensic SD erasure.
 On 26 November 2026, the bench requested a USB power cut after observing a staged journal write during a second passkey registration. The board returned locked and the host received no registration reply. After unlock, the original passkey signed a fresh challenge and resident discovery returned `NO_CREDENTIALS` for the second test site.
 
 Hardware acceptance still needs to cover recovery of a committed update whose reply was lost, interruption during journal replay, memory use under combined USB/FIDO workloads and the remaining session-cleanup paths. [Hardware qualification plan](ProductionReadiness.md)
+
+## Deriving an application secret
+
+The FIDO build advertises [hmac-secret and hmac-secret-mc](https://fidoalliance.org/specs/fido-v2.2-ps-20250714/fido-client-to-authenticator-protocol-v2.2-ps-20250714.html#sctn-hmac-secret-extension).
+Supporting clients can use them for [WebAuthn PRF](https://www.w3.org/TR/webauthn-3/#prf-extension).
+Ordinary registration can request support without evaluating the function.
+When a registration or sign-in requests a result, the approval screen says
+**SHARE PRF**. Check the site and only approve if you intend to release an
+application secret. The client can retain it and use it after the vault locks.
+The same passkey and same input give the same result. Changing the vault
+credential preserves it. Losing the passkey can mean losing access to data
+encrypted with that result, so arrange another recovery method first.
+
+The USB HID simulation verifies one and two inputs with python-fido2, including
+reconnects, credential changes, discoverable and non-discoverable credentials.
+Browser and application support still need checking on hardware.
+
+### Optional browser check
+
+On a trusted development computer with python-fido2 installed, start the
+existing loopback test page from the repository root.
+
+```sh
+python3 src/host/tools/fido_web/server.py --database /tmp/fv-prf-test.sqlite3
+```
+
+Visit [localhost](http://localhost:8000) in a browser with WebAuthn support.
+Check **Check WebAuthn PRF**, register a disposable passkey on Fuse Vault
+and sign in twice with that same credential. Confirm the site and request on
+the device. Some clients can enable PRF during registration but only return
+results on sign-in. Successful ordinary sign-in alone does not demonstrate PRF.
+
+The page picks two random inputs, compares hashes of the decrypted results in
+page memory and reports whether both match. It omits client extension results
+from requests to the test server. The signed authenticator data can still
+contain the encrypted CTAP extension output. Reload to clear the comparison.
+The server keeps public test credentials in the chosen database. No part of
+the local password, HOTP or transfer workflow depends on this page.

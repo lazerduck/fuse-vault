@@ -8,12 +8,13 @@ typedef enum {
     FV_ACCESS_LOCKED = 0,
     FV_ACCESS_FULL,
     FV_ACCESS_PASSKEYS_ONLY,
-    FV_ACCESS_FILES_READ_ONLY
+    FV_ACCESS_FILES_READ_ONLY,
+    FV_ACCESS_ACCOUNTS
 } fv_access_mode;
 
 static inline bool fv_access_valid(fv_access_mode mode) {
     return mode == FV_ACCESS_FULL || mode == FV_ACCESS_PASSKEYS_ONLY ||
-           mode == FV_ACCESS_FILES_READ_ONLY;
+           mode == FV_ACCESS_FILES_READ_ONLY || mode == FV_ACCESS_ACCOUNTS;
 }
 static inline bool fv_access_files(fv_access_mode mode) {
     return mode == FV_ACCESS_FULL || mode == FV_ACCESS_FILES_READ_ONLY;

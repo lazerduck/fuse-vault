@@ -41,6 +41,23 @@ static void expect_write_protected(bool expected){
     CHECK(proc_builtin_scsi(0,command,response_bytes,sizeof(response_bytes))>0);
     CHECK(((const scsi_mode_sense6_resp_t *)response_bytes)->write_protected==expected);
 }
+/* A UI transition can run after the IRQ has filled the shared endpoint
+ * buffer but before TinyUSB processes its next command. */
+static void check_next_command(void){
+    CHECK(_mscd_itf.stage==MSC_STAGE_STATUS_SENT);
+    CHECK(zero(_mscd_epbuf.buf+sizeof(msc_csw_t),FV_USB_IO_BYTES-sizeof(msc_csw_t)));
+    fv_usb_storage_clear_transport();
+    CHECK(!memcmp(_mscd_epbuf.buf,&_mscd_itf.csw,sizeof(msc_csw_t)));
+    CHECK(mscd_xfer_cb(0,0x81,XFER_RESULT_SUCCESS,sizeof(msc_csw_t)));
+    CHECK(_mscd_itf.stage==MSC_STAGE_CMD && ep==1 && length==sizeof(msc_cbw_t));
+    msc_cbw_t next={.signature=MSC_CBW_SIGNATURE,.tag=43,.cmd_len=6};
+    next.command[0]=SCSI_CMD_TEST_UNIT_READY;
+    memcpy(_mscd_epbuf.buf,&next,sizeof(next));
+    fv_usb_storage_clear_transport();
+    CHECK(!memcmp(_mscd_epbuf.buf,&next,sizeof(next)));
+    CHECK(mscd_xfer_cb(0,1,XFER_RESULT_SUCCESS,sizeof(next)));
+    CHECK(_mscd_itf.stage==MSC_STAGE_STATUS_SENT && _mscd_itf.csw.tag==next.tag);
+}
 int main(void){
     begin(true,2*FV_USB_IO_BYTES);CHECK(ep==1 && length==FV_USB_IO_BYTES && !queued);
     memset(_mscd_epbuf.buf,0x51,FV_USB_IO_BYTES);
@@ -51,11 +68,24 @@ int main(void){
     finish();again();CHECK(queued && !csws && retries); /* Final write still not acknowledged. */
     finish();again();CHECK(csws==1 && _mscd_itf.csw.status==MSC_CSW_STATUS_PASSED);
     CHECK(disk[0]==0x51 && disk[FV_USB_IO_BYTES]==0xa2);
+    check_next_command();
     begin(false,2*FV_USB_IO_BYTES);CHECK(queued && !transfers);finish();again();
     CHECK(ep==0x81 && length==FV_USB_IO_BYTES && queued && _mscd_epbuf.buf[0]==0x51);
     finish();CHECK(_mscd_epbuf.buf[0]==0x51); /* Prefetch never overwrites USB-owned bytes. */
     CHECK(mscd_xfer_cb(0,0x81,XFER_RESULT_SUCCESS,FV_USB_IO_BYTES));CHECK(_mscd_epbuf.buf[0]==0xa2 && !csws);
     CHECK(mscd_xfer_cb(0,0x81,XFER_RESULT_SUCCESS,FV_USB_IO_BYTES));CHECK(csws==1);
+    check_next_command();
+    /* A bus reset may skip the status entirely. A new configuration arms
+     * the next command before the application handles the deferred lock. */
+    begin(false,512);finish();again();CHECK(_mscd_epbuf.buf[0]==0x51);
+    mscd_reset(0);_mscd_itf.ep_out=1;_mscd_itf.ep_in=0x81;
+    CHECK(prepare_cbw(0,&_mscd_itf) && zero(_mscd_epbuf.buf,512));
+    msc_cbw_t ready={.signature=MSC_CBW_SIGNATURE,.tag=44,.cmd_len=6};
+    memcpy(_mscd_epbuf.buf,&ready,sizeof(ready));
+    fv_usb_storage_clear_transport();
+    CHECK(!memcmp(_mscd_epbuf.buf,&ready,sizeof(ready)));
+    begin(false,512);finish();again();CHECK(_mscd_epbuf.buf[0]==0x51);
+    fv_usb_storage_clear_transport();CHECK(zero(_mscd_epbuf.buf,512));
     begin(true,512);failure=FV_BLOCK_ERROR_IO;memset(_mscd_epbuf.buf,0x55,512);
     CHECK(mscd_xfer_cb(0,1,XFER_RESULT_SUCCESS,512));CHECK(!csws);finish();again();
     CHECK(_mscd_itf.csw.status==MSC_CSW_STATUS_FAILED);CHECK(!queued && zero(request.data,FV_USB_IO_BYTES));

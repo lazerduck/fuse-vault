@@ -5,6 +5,7 @@
 
 const char *ui_mode_label(fv_access_mode mode) {
     switch (mode) {
+    case FV_ACCESS_ACCOUNTS: return "LOCAL ACCOUNTS";
     case FV_ACCESS_FULL: return "FULL ACCESS";
     case FV_ACCESS_PASSKEYS_ONLY: return "PASSKEYS ONLY";
     case FV_ACCESS_FILES_READ_ONLY: return "FILES READ ONLY";
@@ -19,6 +20,8 @@ void fv_ui_wipe(void *p, size_t size) {
 }
 
 void ui_clear_input(fv_ui *u) {
+    fv_ui_wipe(&u->job.account, sizeof(u->job.account));
+    fv_ui_wipe(&u->accounts, sizeof(u->accounts));
     u->flow = UI_FLOW_SETUP;
     u->job.mode = FV_ACCESS_LOCKED;
     fv_ui_wipe(u->job.secret, sizeof(u->job.secret));
@@ -51,6 +54,7 @@ void fv_ui_init(fv_ui *u) {
 
 void fv_ui_cancel(fv_ui *u) {
     ui_clear_input(u);
+    u->keyboard_uk = false;
     u->cursor = 0;
     /* An accepted worker job must finish; cancellation must not resubmit it. */
     if (u->screen != UI_WAIT || u->pending)
@@ -65,6 +69,8 @@ void fv_ui_complete(fv_ui *u, fv_ui_result result) {
         result.unlocked = false;
         result.mode = FV_ACCESS_LOCKED;
     }
+    if (result.mode != FV_ACCESS_ACCOUNTS || u->device.mode != FV_ACCESS_ACCOUNTS ||
+        result.generation != u->device.generation) u->keyboard_uk = false;
     if (!result.unlocked || !u->device.unlocked || result.mode != u->device.mode) {
         memset(u->read_history, 0, sizeof(u->read_history));
         memset(u->write_history, 0, sizeof(u->write_history));
@@ -73,11 +79,16 @@ void fv_ui_complete(fv_ui *u, fv_ui_result result) {
         u->read_active = u->write_active = false;
     }
     u->device = result;
+    u->device.account = NULL;
     if (!result.unlocked || !result.auto_lock_seconds)
         u->timer_remaining_seconds = 0;
     u->error = result.result;
     if (result.result) {
         ui_scene_show(u, UI_ERROR);
+    } else if (u->accounts_enabled && result.mode == FV_ACCESS_ACCOUNTS) {
+        ui_scene_show(u, UI_ACCOUNTS);
+        if (u->job.op == UI_ACCOUNT && result.account)
+            ui_accounts_complete(u, result.account);
     } else if (u->job.op == UI_PASSKEY_LIST || u->job.op == UI_PASSKEY_DELETE) {
         u->passkey_page = 0;
         u->job.passkey_index = result.passkey_index;
@@ -86,6 +97,7 @@ void fv_ui_complete(fv_ui *u, fv_ui_result result) {
     } else {
         ui_scene_show(u, result.unlocked ? UI_DASHBOARD : UI_HOME);
     }
+    if (result.account) fv_ui_wipe(result.account, sizeof(*result.account));
     fv_ui_render(u);
 }
 
@@ -169,6 +181,10 @@ void fv_ui_activity(fv_ui *u, uint32_t reads, uint32_t writes, uint64_t elapsed_
 }
 
 void fv_ui_animate(fv_ui *u, uint32_t milliseconds) {
+    if (u->screen == UI_ACCOUNTS) {
+        ui_accounts_tick(u, milliseconds);
+        return;
+    }
     unsigned frame = (milliseconds / 100) % 12;
     if (u->screen != UI_WAIT || frame == u->busy_frame) return;
     u->busy_frame = frame;

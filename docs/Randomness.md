@@ -21,7 +21,7 @@ The user's credential is chosen by the user. Its unpredictability therefore depe
 
 The RP2354 has the RP2350 family's hardware true random number generator, usually abbreviated to TRNG. Its physical source uses a ring oscillator. The peripheral collects results into 192-bit blocks, or 24 bytes. The hardware and its controls are described in the [RP2350 datasheet, section 12.12](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf).
 
-Our adapter uses oscillator-chain selection 0 and a sampling interval of 100 system clocks, with the normal hardware conditioning and health checks enabled. These are the current development settings and still need qualification on the actual board.
+Our adapter uses oscillator-chain selection 0 and a sampling interval of 400 system clocks, with normal hardware conditioning and all health checks enabled. The [December board checks](../results/accounts-ram-20261219.md) recorded fewer interrupted trials at that interval than at 100 clocks. Collection takes longer. Some health checks still failed with USB active. These development settings need further qualification.
 
 Those blocks feed Mbed TLS's AES-256 CTR-DRBG. A DRBG is a deterministic random bit generator: it uses a secret internal state and a cryptographic algorithm to produce the requested bytes. The unpredictability comes from the hardware input used to seed and refresh that state.
 
@@ -43,9 +43,16 @@ If collection or generation fails, the generator returns an error and clears the
 
 Diagnostic output reports status, timings and failure counts. It does not expose the generated secret bytes.
 
+Local account operations show **RANDOM SOURCE ERROR** (detail `-7`) if the
+generator fails to start or cannot supply a requested value. The vault locks.
+An HOTP reveal needs fresh randomness to save the advanced counter. If that
+step fails, the device withholds the code. A storage error has a separate
+message (detail `-3`). The [standalone board check](HardwareBench.md#check-the-sd-connection-and-random-source)
+reports SD read results and random source health events independently.
+
 ## Remaining validation
 
-The implementation and desktop failure tests cover software behaviour, including rejecting bad input, propagating failures and clearing generator state. Board smoke tests show that collection works with the tested setup.
+The implementation and desktop failure tests cover software behaviour, including rejecting bad input, propagating failures and clearing generator state. The host tests exercise the RP2354 driver with simulated status errors, timeouts and changed settings. The board tests also exercised real source errors during HOTP operations.
 
 The remaining work is to assess the source across the intended temperature, clock and supply conditions, and confirm suitable sampling settings. Collecting 48 bytes describes the amount of input; the actual unpredictability depends on the source's quality.
 

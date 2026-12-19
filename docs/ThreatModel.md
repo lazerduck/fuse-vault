@@ -18,6 +18,26 @@ This does not cover secrets you choose to put in ordinary files: opening the fil
 
 Internal authentication state is also protected: the accepted credential and vault header, security settings, attempt accounting, enrollment revocation and current session permissions. An attacker must not change that state to gain access.
 
+The opt-in [local accounts](Accounts.md) build adds an Accounts session.
+It exposes neither the file volume nor private FIDO operations. It requires
+local unlock and separate physical confirmation before typing a selected
+field. A host can retain every typed character, including a reusable password.
+HOTP seeds are never typed. Likewise, approved FIDO PRF results can be used
+by a host after lock. Protecting device keys does not protect these released
+outputs. The active account snapshot is anchored in internal flash to prevent
+HOTP counter reuse from SD rollback. This protection does not extend to files
+or FIDO storage.
+
+During [password transfer](Accounts.md#transfer-passwords-between-vaults),
+the computer can read and replace a temporary RAM disk. The receiver's public
+key and the encrypted file are visible. A receiver with its private key can
+read every password sent to it. The owner must compare both hardware displays
+twice, first to authenticate the intended receiver and then to identify the
+exact file from the sender. Skipping either comparison can disclose passwords
+to a substituted receiver or allow an attacker to add accounts. A previously
+saved file can restore deleted passwords if explicitly approved again.
+Transfer does not copy FIDO keys, HOTP seeds, VMKs or unlock credentials.
+
 ## What the attacker can control
 
 We assume the computer's operating system, applications and USB software can all be malicious. The attacker can record traffic, issue arbitrary storage and FIDO requests, send malformed input, replay requests, overlap operations, cancel work and trigger USB resets or disconnections. They can use every operation permitted during an authorized session and retain everything the device releases to them.
@@ -30,6 +50,7 @@ The USB file volume does not expose raw vault headers, the private FIDO area or 
 
 - **Unlock happens on the device.** Host requests cannot submit or capture the local unlock credential, impersonate physical approval, or grant themselves an unlocked session. Credential and security-policy changes require the authorized local flow.
 - **The selected mode limits access.** Full access permits file reads/writes and FIDO; Passkeys only permits FIDO; Read-only files permits file reads without writes or FIDO. Selecting a mode does not authorize it. Host requests cannot broaden permissions.
+- **Local accounts** permits on-device account management and confirmed typing. A separate transfer screen can expose a temporary drive. USB access to that drive cannot renew the session or reach the file volume.
 - **Passkey operations require approval.** Registration and sign-in require physical approval, as well as the applicable verification policy. Previous button presses, stale requests and cancellation must not approve a later operation.
 - **A session ends completely.** Locking, disconnecting, restarting or another session-invalidation event must revoke its permissions and temporary authorization. Pending work, cached verification, protocol tokens and unsent responses must not carry access into a later session. Working secrets and sensitive buffers must be cleared when no longer needed.
 - **A later session requires fresh authorization.** Captured traffic, signatures, protocol tokens, encrypted storage and files copied during an earlier session must not unlock the device or authorize new passkey use.

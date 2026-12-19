@@ -4,6 +4,101 @@ The Linux runner drives the normal menus on a debug build and checks the result 
 
 The 26 November board record gives the outcomes of the interrupted file copy, setup and passkey registration, with links to the individual runs. [Power interruption results](ProductionReadiness.md#power-interruption-results)
 
+## Test accounts in RAM
+
+Use this profile to exercise the [account features](Accounts.md) without a
+real unlock or a first save to an existing enrollment. Flashing replaces the
+application. Keep the previous compatible UF2 for restoration. Never enter
+real credentials or use this build with a real account.
+
+```sh
+cmake -S src/pico/device -B build-account-test -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DPICO_SDK_PATH="$PICO_SDK_PATH" -DFV_ACCOUNT_BENCH=ON -DFV_LOCAL_ACCOUNTS=ON \
+  -DFV_USB_DEBUG_CDC=ON -DFV_DEBUG_SCREEN=ON -DFV_USB_IO_BYTES=2048 -DFV_CIPHERS_RAM=OFF
+cmake --build build-account-test
+python3 src/host/tools/test_usb_profile.py build-account-test/fuse_vault_ram_test.elf --account-bench
+```
+
+Flash `build-account-test/fuse_vault_ram_test.uf2` in BOOTSEL. Wait for
+`Fuse Vault RAM TEST` (`cafe:4026`). Leave the board plugged in. Use a trusted
+Linux host with Python 3, python3-fido2, access to the serial and hidraw
+devices, and desktop permission to mount removable media with UDisks.
+Disable automatic mounting of these test volumes. Substitute the physical
+USB port shown by the first command below.
+
+```sh
+grep -l '^4026$' /sys/bus/usb/devices/*/idProduct
+/usr/bin/python3 src/host/tools/account_bench.py --port 5-1
+```
+
+The runner creates two temporary vaults, visits each with a public test
+pattern, and checks the on-board UI, password generation, HOTP, PRF and
+encrypted backup. During transfer it mounts only the identified 64 KiB
+temporary drives, compares the displayed codes and unmounts before each
+approval. It exercises failures of the random source and storage sync, changes
+a disposable unlock pattern, fills all 32 account slots and spends just over
+two minutes on real-time expiry checks. The two deliberate failures briefly
+show **RANDOM SOURCE ERROR** and **STORAGE ERROR**. Each must lock the
+vault and withhold the HOTP value. A successful run ends locked. If a run stops early,
+unmount any remaining temporary drive and reconnect to discard the fixtures.
+
+The image excludes the physical SD and device authority drivers. It uses the
+board's entropy source, two simulated OTP and flash journals, four logical
+file sectors per vault, and a reduced 32 KiB FIDO store with RAM for 16
+redo entries on vault A. Vault B is the transfer peer. The worker still performs encryption, authentication
+and journal operations. Test input comes from CDC. An eight-byte vendor HID
+report lets the runner check key presses and releases without creating a
+desktop keyboard. The USB profile check rejects a keyboard usage or a
+persistent storage driver in this image. The bench reports whether the
+device meets boot policy and never changes that policy.
+
+Run the same source check as the standalone application below with both
+cores and USB active by using `account_bench.py --port 5-1 --health` on a
+locked RAM test board. This separate check does not create a vault. An
+unsuccessful hardware trial makes the command exit with a nonzero status.
+
+After testing, put the locked test board back into BOOTSEL and flash the
+previous compatible image. The following command only requests BOOTSEL.
+
+```sh
+/usr/bin/python3 src/host/tools/account_bench.py --port 5-1 --bootsel
+```
+
+## Check the SD connection and random source
+
+This standalone application runs once per boot on the Fuse Vault board.
+Connect only USB-C. Keep a compatible application UF2 ready for restoration.
+The check runs before USB appears, with the display dark. It does not unlock
+or mount a vault. The SD check initializes the card four times and compares
+two reads of eight consecutive sectors at 64 locations per pass. No sectors
+are written. The hardware random source runs 256 independent trials of up to
+16 blocks each. A health error ends the current trial. A timeout stops the
+test. Only aggregate results are available over USB.
+
+```sh
+cmake -S src/pico/board_check -B build-board-check -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DPICO_SDK_PATH="$PICO_SDK_PATH"
+cmake --build build-board-check
+```
+
+Flash `build-board-check/fuse_vault_board_check.uf2` in BOOTSEL. Wait for
+`Fuse Vault IO CHECK` (`cafe:4027`). Replace the example port with the one
+identified by the first command.
+
+```sh
+grep -l '^4027$' /sys/bus/usb/devices/*/idProduct
+/usr/bin/python3 src/host/tools/board_check.py --port 5-1
+/usr/bin/python3 src/host/tools/board_check.py --port 5-1 --bootsel
+```
+
+The JSON field `ok` acknowledges the command. Check `sd_ok` and
+`rng_failures` for the independent results. The second invocation returns
+the same counters and requests BOOTSEL, even
+if a check failed. Flash the compatible application. The sampled reads do
+not test writes or power loss, and these short health checks cannot establish
+entropy quality. Use the separate procedures below for durability tests on
+a sacrificial device.
+
 ## Prepare the fixture
 
 1. Build the bench image, or download `fuse-vault-bench-<revision>` from a passing firmware CI run. Flash it using the normal BOOTSEL procedure. Keep the existing boot and OTP permissions. Record the UF2 digest, board revision and SD model with the run. [Firmware build](../src/pico/device/README.md)

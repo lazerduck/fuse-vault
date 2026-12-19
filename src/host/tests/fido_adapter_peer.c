@@ -14,6 +14,7 @@ queue_t commands,ui_responses,storage_responses;
 atomic_bool fv_ui_maintenance;
 static uint64_t clock_ms=100;
 #include <inttypes.h>
+static char last_approval[128];
 static bool command_queued,approval=true,cancel_prompt,wrong_secret,reset_queued,late_cancel,early_cancel,local_flow,local_race;
 static bool lock_after_worker,lock_after_report,fragment_test;
 static bool timeout_prompt,timeout_before_verify,timeout_after_worker,timeout_after_report;
@@ -49,8 +50,9 @@ int fv_fido_verify_secret(const uint8_t *secret,size_t n){
     if(fv_session_timeout_poll(clock_ms,access_generation))return FV_VAULT_DENIED;
     if(access_mode!=FV_ACCESS_LOCKED && !fv_access_fido(access_mode))return FV_VAULT_DENIED;
     assert(n==1 && secret[0]==UI_UP);verifications++;
-    const uint8_t good[]="fixture secret",bad[]="wrong";
-    const uint8_t *value=wrong_secret?bad:good;size_t length=wrong_secret?sizeof(bad)-1:sizeof(good)-1;
+    const uint8_t good[]="fixture secret",changed[]="replacement fixture secret",bad[]="wrong";
+    const uint8_t *value=wrong_secret?bad:fixture.credential_changed?changed:good;
+    size_t length=strlen((const char *)value);
     int r=fixture.vault.unlocked?fv_vault_reverify(&fixture.vault,value,length):fv_vault_unlock(&fixture.vault,&fixture.platform,value,length);
     if(r)fv_fido_lock_session();else if(access_mode==FV_ACCESS_LOCKED){access_mode=FV_ACCESS_PASSKEYS_ONLY;fv_usb_publish_generation(access_generation+1);}
     return r;
@@ -68,7 +70,7 @@ void fv_fido_pump(void){
         if(cancel_prompt){atomic_store(&cancel,true);return;}
         if(reset_queued){fv_fido_disconnect();reset_queued=false;return;}
         if(prompt.secret){fv_ui_keypress(&ui,UI_UP);fv_ui_keypress(&ui,UI_SELECT);}
-        else {approvals++;fv_ui_keypress(&ui,approval?UI_SELECT:UI_BACK);}
+        else {memcpy(last_approval,ui.fido_label,sizeof(last_approval));approvals++;fv_ui_keypress(&ui,approval?UI_SELECT:UI_BACK);}
     }
     fv_fido_ui_poll(&ui);
 }
@@ -113,12 +115,17 @@ int main(void){
     while(fgets(line,sizeof(line),stdin)){
         if(!strcmp(line,"descriptor\n")){const uint8_t *d=tud_hid_descriptor_report_cb(0);for(size_t i=0;i<sizeof(fv_fido_hid_report_descriptor);i++)printf("%02x",d[i]);puts("");}
         else if(!strcmp(line,"reopen\n")){connect_device();puts("ok");}
+        else if(!strcmp(line,"change-unlock\n")){
+            fv_fido_lock_session();fv_fido_fixture_unlock(&fixture);
+            fv_fido_fixture_change(&fixture);connect_device();puts("ok");
+        }
         else if(!strncmp(line,"mode ",5)){
             unsigned mode;assert(sscanf(line+5,"%u",&mode)==1);
             fv_fido_lock_session();if(mode)fv_fido_fixture_unlock(&fixture);
             access_mode=(fv_access_mode)mode;if(mode)fv_usb_publish_generation(access_generation+1);fv_device_ui_media_changed(mode!=0);
             puts("ok");
         }
+        else if(!strcmp(line,"last-approval\n"))puts(last_approval);
         else if(!strcmp(line,"scope\n")){printf("%u %u %u\n",access_mode,fixture.vault.unlocked,engine_open);}
         else if(!strcmp(line,"invalidate\n")){transport_invalidated=true;puts("ok");}
         else if(!strcmp(line,"clear-invalidation\n")){transport_invalidated=false;puts("ok");}
@@ -138,8 +145,9 @@ int main(void){
         }
         else if(!strcmp(line,"timeout-locks\n")){printf("%u\n",timeout_locks);}
         else if(!strcmp(line,"effects\n")){printf("%u %u %u %u %u %u %u\n",fixture.reads,fixture.writes,fixture.syncs,approvals,verifications,fixture.authority.attempts,wake_events);}
-        else if(!strcmp(line,"local-readonly-check\n")){
-            assert(access_mode==FV_ACCESS_FILES_READ_ONLY && fixture.vault.unlocked && !engine_open);
+        else if(!strcmp(line,"local-nonfido-check\n")){
+            assert((access_mode==FV_ACCESS_FILES_READ_ONLY || access_mode==FV_ACCESS_ACCOUNTS) &&
+                   fixture.vault.unlocked && !engine_open);
             uint16_t index=0,count=0;fv_passkey_t entry={0};
             assert(fv_fido_policy_get()==0 && fv_fido_policy_set(0)!=0);
             assert(fv_fido_manage(false,&index,&count,&entry)!=0 && fv_fido_manage(true,&index,&count,&entry)!=0);

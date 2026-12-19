@@ -27,7 +27,9 @@ static int body(fv_journal *j,const fv_device_state *s,uint8_t out[256]) {
     memset(out,0,256);
     if(!s->sequence || memcmp(s->device_id,j->device_id,16) || s->status<FV_ENROLLMENT_EMPTY ||
        s->status>FV_ENROLLMENT_DESTROYED || s->token_slot>=FV_OTP_TOKEN_SLOTS)return -1;
+    if(s->accounts_bank>2 || (s->accounts_bank==0)!=filled(s->accounts_hash,32,0))return -1;
     if(s->status==FV_ENROLLMENT_EMPTY) {
+        if(s->accounts_bank)return -1;
         if(s->credential_generation || s->attempts || s->attempt_pending ||
            !filled(s->volume_id,16,0) || !filled(s->header_hash,32,0))return -1;
     } else if(!s->credential_generation || s->attempts>s->policy.max_attempts ||
@@ -36,6 +38,7 @@ static int body(fv_journal *j,const fv_device_state *s,uint8_t out[256]) {
     memcpy(out,"FV2STATE",8);put(out+8,2,2);put(out+10,256,2);put(out+12,s->status,4);put(out+16,s->sequence,8);
     memcpy(out+24,s->device_id,16);memcpy(out+40,s->volume_id,16);put(out+56,s->credential_generation,8);
     memcpy(out+64,s->header_hash,32);put(out+112,s->attempts,4);put(out+116,s->attempt_pending,4);put(out+120,s->token_slot,4);
+    out[124]=s->accounts_bank;memcpy(out+125,s->accounts_hash,32);
     static const char domain[]="FV2/device-state/body/v2";
     return tag(j,domain,sizeof(domain),out,224,out+224);
 }
@@ -52,6 +55,7 @@ static int decode(fv_journal *j,const uint8_t b[512],fv_device_state *s) {
     memcpy(candidate.header_hash,b+64,32);candidate.attempts=(uint32_t)get(b+112,4);
     if(get(b+116,4)>1 || !fv_auth_policy_decode(b+96,16,&candidate.policy))return -1;
     candidate.attempt_pending=get(b+116,4)!=0;candidate.token_slot=(uint32_t)get(b+120,4);
+    candidate.accounts_bank=b[124];memcpy(candidate.accounts_hash,b+125,32);
     if(body(j,&candidate,canonical) || marker(j,canonical,canonical+256) || memcmp(b,canonical,512))return -1;
     *s=candidate;return 0;
 }

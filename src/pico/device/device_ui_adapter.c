@@ -3,6 +3,9 @@
 #include "fido_adapter.h"
 #endif
 #include "device_ui_adapter.h"
+#if FV_LOCAL_ACCOUNTS
+#include "account_keyboard.h"
+#endif
 #include "session_timeout.h"
 #include "fuse_vault/pico_buttons.h"
 #if FV_TFT_DISPLAY
@@ -12,10 +15,25 @@
 #include "ram_debug.h"
 #include "startup.h"
 #endif
+#if FV_ACCOUNT_BENCH
+#include "drawing.h"
+#endif
 #include "pico/stdlib.h"
 #include <stdio.h>
 #include <string.h>
 static fv_ui ui;
+#if FV_REQUIRE_SECURE_BOOT
+#include "drawing.h"
+void fv_device_ui_boot_refused(void) {
+    fv_tft_init();
+    fv_tft_set_sleep(UINT16_MAX, false);
+    ui_draw_header(&ui, "STARTUP REFUSED", NULL);
+    ui_draw_text_at(&ui, 4, 21, "BOOT POLICY NOT MET", 1, UI_COLOUR_WARNING);
+    ui_draw_text_at(&ui, 4, 35, "VAULT REMAINS LOCKED", 1, UI_COLOUR_TEXT);
+    ui_draw_footer(&ui, "DISCONNECT DEVICE", NULL);
+    for (;;) fv_tft_poll(ui.framebuffer);
+}
+#endif
 static fv_ui_job mailbox;
 atomic_bool fv_ui_maintenance;
 static atomic_bool disconnected;
@@ -54,6 +72,9 @@ bool fv_device_ui_fido_available(void) {
 void fv_device_ui_init(void) {
     fv_ui_init(&ui);
     ui.fido_enabled = FV_USB_FIDO;
+#if FV_LOCAL_ACCOUNTS
+    ui.accounts_enabled = true;
+#endif
 #if FV_TFT_DISPLAY
     fv_tft_init();
     fv_tft_show_startup();
@@ -72,6 +93,12 @@ void fv_device_ui_poll(void) {
 #endif
     fv_ui_result r;
     if (queue_try_remove(&ui_responses, &r)) {
+        if (r.account && (r.generation != fv_usb_session_generation() || fv_usb_session_invalidated() ||
+                          atomic_load(&disconnected) || refresh)) {
+            fv_ui_wipe(r.account, sizeof(*r.account));
+            r.account = NULL;
+            r.result = -5;
+        }
         if (!r.unlocked)
             fv_usb_storage_clear_transport();
         fv_ui_complete(&ui, r);
@@ -88,8 +115,8 @@ void fv_device_ui_poll(void) {
     bool repeat_wheels = (ui.screen == UI_SECRET || ui.screen == UI_CONFIRM) &&
                          ui.job.profile == 3 && !ui.fido_done;
     fv_ui_key key = fv_pico_buttons_poll(ui.fido_generation, repeat_wheels);
-#if FV_DEBUG_BUTTONS
-    key = 0; /* Dedicated diagnostic image: test presses never navigate/approve. */
+#if FV_DEBUG_BUTTONS || FV_ACCOUNT_BENCH
+    key = 0; /* No local credentials on remotely controlled RAM fixtures. */
 #endif
     /* Only physical button events renew idle time; host discovery does not. */
     if (key) {
@@ -117,6 +144,9 @@ void fv_device_ui_poll(void) {
     }
     fv_ui_animate(&ui, (uint32_t)(time_us_64() / 1000));
     fv_ui_countdown(&ui, fv_session_timeout_remaining());
+#if FV_LOCAL_ACCOUNTS
+    fv_account_keyboard_poll(&ui, (uint32_t)(time_us_64()/1000));
+#endif
     /* USB callbacks and UI polling run on core 0; no cross-core counters. */
     static uint64_t activity_sample;
     uint64_t activity_now = time_us_64();
@@ -138,11 +168,12 @@ void fv_device_ui_poll(void) {
         fv_command c = {0};
         mailbox = ui.job;
         c.ui = &mailbox;
-        if (ui.job.op != UI_STATUS)
+        if (ui.job.op != UI_STATUS || ui.device.mode == FV_ACCESS_ACCOUNTS)
             fv_usb_storage_clear_transport();
         atomic_store(&fv_ui_maintenance, true);
         if (queue_try_add(&commands, &c)) {
             ui.pending = false;
+            fv_ui_wipe(&ui.job.account, sizeof(ui.job.account));
             fv_ui_wipe(ui.job.secret, sizeof(ui.job.secret));
             ui.job.length = 0;
             fv_ui_wipe(ui.job.current, 64);
@@ -157,11 +188,29 @@ void fv_device_ui_poll(void) {
      * screen lit cannot renew or authorize the worker-owned vault session. */
     fv_tft_set_sleep(ui.device.screen_sleep_seconds,
                      ui.device.unlocked && !fv_usb_session_invalidated());
+#if FV_ACCOUNT_BENCH
+    if (ui.screen == UI_HOME && !ui.flipped) {
+        for (unsigned y=0; y<11; ++y) memset(ui.framebuffer+y*160,0,100);
+        ui_draw_text_at(&ui,4,2,"RAM TEST ONLY",1,UI_COLOUR_WARNING);
+    }
+#endif
     fv_tft_poll(ui.framebuffer);
 #endif
 }
 #if FV_USB_DEBUG_CDC
 bool fv_device_ui_command(const char *command, char *out, size_t size) {
+#if FV_ACCOUNT_BENCH
+    if (!strcmp(command,"RAMUI")) {
+        const fv_account_reply *c = &ui.accounts.card;
+        snprintf(out,size,"{\"ok\":true,\"command\":\"ram_ui\",\"page\":%u,\"phase\":%u,\"status\":%u,"
+                 "\"count\":%u,\"index\":%u,\"digits\":%u,\"uk\":%u,\"value_length\":%u,"
+                 "\"initialized\":%u,\"error\":%d}\n",
+                 (unsigned)ui.accounts.page,(unsigned)c->phase,(unsigned)c->status,
+                 c->count,c->index,c->digits,ui.keyboard_uk,(unsigned)strlen(c->value),
+                 ui.device.accounts_initialized,ui.error);
+        return true;
+    }
+#endif
 #if FV_DEBUG_BUTTONS
     if (!strcmp(command, "BUTTONS")) {
         fv_button_diagnostics d = fv_pico_buttons_diagnostics();

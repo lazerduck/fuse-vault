@@ -97,7 +97,13 @@ void fv_fido_ui_poll(fv_ui *ui){
 }
 static bool ask(bool secret,uint16_t profile){
     memset(&prompt,0,sizeof(prompt));prompt.secret=secret;prompt.profile=profile;
-    snprintf(prompt.label,sizeof(prompt.label),"%s",request_label);
+    if (!secret && fv_fido_engine_prf_requested()) {
+        if (strlen(request_label) + 4 >= sizeof(prompt.label)) return false;
+        memcpy(prompt.label, "PRF ", 4);
+        memcpy(prompt.label + 4, request_label, strlen(request_label) + 1);
+    } else {
+        snprintf(prompt.label,sizeof(prompt.label),"%s",request_label);
+    }
     atomic_store(&prompt_abort,false);atomic_store(&prompt_state,1);uint64_t start=now_ms();
     while(atomic_load(&prompt_state)!=3){
         if(fv_fido_cancelled(NULL) || now_ms()-start>=60000)atomic_store(&prompt_abort,true);
@@ -327,9 +333,14 @@ void fv_fido_poll(void){
     }
 }
 
-const uint8_t *tud_hid_descriptor_report_cb(uint8_t instance){(void)instance;return fv_fido_hid_report_descriptor;}
+const uint8_t *tud_hid_descriptor_report_cb(uint8_t instance){
+#if FV_LOCAL_ACCOUNTS
+    if(instance==1)return fv_keyboard_descriptor();
+#endif
+    return instance ? NULL : fv_fido_hid_report_descriptor;
+}
 uint16_t tud_hid_get_report_cb(uint8_t i,uint8_t id,hid_report_type_t type,uint8_t *buffer,uint16_t length){(void)i;(void)id;(void)type;(void)buffer;(void)length;return 0;}
 void tud_hid_set_report_cb(uint8_t i,uint8_t id,hid_report_type_t type,const uint8_t *buffer,uint16_t length){
-    (void)i;if(id || type!=HID_REPORT_TYPE_OUTPUT || length!=64 || discard)return;
+    if(i || id || type!=HID_REPORT_TYPE_OUTPUT || length!=64 || discard)return;
     fv_fido_hid_receive(&hid,buffer,protocol_ms(NULL));if(hid.cancelled)atomic_store(&cancel,true);
 }

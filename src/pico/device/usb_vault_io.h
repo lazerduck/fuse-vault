@@ -8,7 +8,7 @@ static inline fv_block_result_t fv_usb_vault_io(fv_vault *vault,const fv_usb_req
                                                fv_access_mode mode,uint32_t generation) {
     if(!request->data || !request->count || request->count>FV_USB_IO_BYTES/512 ||
        (request->op!=FV_USB_READ && request->op!=FV_USB_WRITE))return FV_BLOCK_ERROR_INVALID_ARGUMENT;
-    if(!vault->unlocked || !fv_access_files(mode) || request->generation!=generation)
+    if(request->medium || !vault->unlocked || !fv_access_files(mode) || request->generation!=generation)
         return FV_BLOCK_ERROR_NOT_READY;
     if(request->op==FV_USB_WRITE && !fv_access_writable(mode))return FV_BLOCK_ERROR_READ_ONLY;
     if(request->lba>=vault->config.volume.logical_blocks ||

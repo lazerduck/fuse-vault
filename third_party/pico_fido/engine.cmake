@@ -8,6 +8,7 @@ add_library(fv_fido_engine STATIC
     ${FV_PICO_ROOT}/engine/credential.c
     ${FV_PICO_ROOT}/engine/cbor_make_credential.c
     ${FV_PICO_ROOT}/engine/cbor_get_assertion.c
+    ${FV_PICO_ROOT}/engine/hmac_secret.c
     ${FV_PICO_ROOT}/engine/cbor_client_pin.c
     ${FV_PICO_ROOT}/engine/cbor_reset.c
     ${FV_PICO_ROOT}/engine/cbor_cred_mgmt.c

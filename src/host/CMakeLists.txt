@@ -23,6 +23,7 @@ if(FV_BUILD_TESTS)
 endif()
 
 if(FV_ENABLE_FIDO_ENGINE)
+  add_subdirectory(${FV_SHARED}/accounts ${CMAKE_BINARY_DIR}/shared/accounts)
   add_subdirectory(${FV_SHARED}/fido ${CMAKE_BINARY_DIR}/shared/fido)
   if(FV_BUILD_TESTS)
     include(fido_tests.cmake)

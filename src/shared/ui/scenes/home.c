@@ -44,6 +44,8 @@ static void home_key(fv_ui *u, fv_ui_key key) {
     /* Orientation can change only here, never halfway through a credential. */
     if (key == UI_LEFT || key == UI_RIGHT) {
         u->flipped = !u->flipped;
+    } else if (key == UI_BACK && u->accounts_enabled && !u->device.unlocked && u->device.status == 2) {
+        begin_vault_flow(u, FV_ACCESS_ACCOUNTS);
     } else if (key == UI_BACK) {
         if (u->device.unlocked)
             ui_scene_show(u, UI_DASHBOARD);
@@ -108,7 +110,10 @@ static void render_locked(fv_ui *u) {
 
     for (unsigned x = 4; x < 157; ++x) ui_draw_pixel(u, x, 67, 0x05);
     ui_draw_text_at(u, 4, 71, "\003\001 FLIP", 1, UI_COLOUR_MUTED);
-    ui_draw_text_at(u, 78, 71, "CHOOSE ACCESS", 1, UI_COLOUR_MUTED);
+    if (u->accounts_enabled)
+        ui_draw_text_at(u, 94, 71, "\005 ACCOUNTS", 1, UI_COLOUR_ACCENT);
+    else
+        ui_draw_text_at(u, 78, 71, "CHOOSE ACCESS", 1, UI_COLOUR_MUTED);
 }
 
 static void render_home(fv_ui *u) {

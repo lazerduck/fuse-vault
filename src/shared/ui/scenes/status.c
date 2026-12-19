@@ -75,6 +75,9 @@ static void render_wait(fv_ui *u) {
         case UI_FIDO_INIT:
             activity = "RESETTING FIDO";
             break;
+        case UI_ACCOUNT:
+            activity = "LOCAL ACCOUNTS";
+            break;
         case UI_PASSKEY_LIST:
             activity = "LOADING PASSKEYS";
             break;
@@ -104,10 +107,14 @@ static void render_error(fv_ui *u) {
     switch (u->error) {
     case -1: reason = "REQUEST NOT VALID"; break;
     case -2: reason = "DEVICE NOT READY"; break;
-    case -3: reason = "STORAGE ERROR"; next = "CHECK SD CONNECTION"; break;
+    case -3:
+        reason = "STORAGE ERROR";
+        next = u->job.op == UI_ACCOUNT && !u->device.unlocked ? "VAULT LOCKED" : "CHECK SD CONNECTION";
+        break;
     case -4: reason = "VERIFICATION FAILED"; break;
     case -5: reason = "ACCESS DENIED"; break;
     case -6: reason = "LEGACY TEXT CREDENTIAL"; next = "SEE SETUP GUIDE"; break;
+    case FV_UI_RANDOM_FAILED: reason = "RANDOM SOURCE ERROR"; break;
     default: break;
     }
     ui_draw_text_at(u, 4, 21, reason, 1, UI_COLOUR_WARNING);

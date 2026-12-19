@@ -155,5 +155,38 @@ int main(void){
             }
         }
     }
+    fv_ui_init(&u);
+    u.fido_enabled = true;
+    u.accounts_enabled = true;
+    fv_ui_complete(&u,(fv_ui_result){.status=2,.profile=2});
+    save(&u,"35-local-access");
+    fv_ui_complete(&u,(fv_ui_result){.status=2,.mode=FV_ACCESS_ACCOUNTS,.unlocked=true});
+    save(&u,"36-local-menu");
+    fv_ui_keypress(&u,UI_DOWN);fv_ui_keypress(&u,UI_SELECT);
+    strcpy(u.job.account.label,"GitHub");save(&u,"37-label");
+    u.accounts.page=UI_AC_LOGIN;u.accounts.alphabet=2;save(&u,"38-login");
+    u.accounts.page=UI_AC_VALUE;u.job.account.digits=6;
+    strcpy(u.job.account.value,"GEZDGNBV");save(&u,"39-seed");
+    u.accounts.page=UI_AC_CARD;u.accounts.card.count=3;
+    strcpy(u.accounts.card.label,"GitHub");strcpy(u.accounts.card.login,"alice@example.org");
+    save(&u,"40-account");
+    u.accounts.page=UI_AC_ACTIONS;save(&u,"41-action");
+    u.accounts.page=UI_AC_REVEAL;strcpy(u.accounts.card.value,"Example_123!abcABC");
+    save(&u,"42-password");
+    u.accounts.card.digits=6;strcpy(u.accounts.card.value,"755224");
+    save(&u,"43-code");u.accounts.page=UI_AC_TYPE;save(&u,"44-confirm-type");
+    u.accounts = (fv_ui_accounts){0};
+    u.cursor=6;save(&u,"46-transfer-menu");u.cursor=0;
+    u.accounts.page=UI_AC_TRANSFER;
+    for(unsigned i=0;i<32;++i)u.accounts.card.revision[i]=(uint8_t)(0x43+i*37);
+    u.accounts.card.phase=FV_BACKUP_WAIT_FILE;save(&u,"47-receiver");
+    u.accounts.card.phase=FV_BACKUP_WAIT_PAIR;save(&u,"48-sender");
+    u.accounts.card.phase=FV_BACKUP_VERIFY_PAIR;save(&u,"49-compare-receiver");
+    for(unsigned i=0;i<32;++i)u.accounts.card.revision[i]=(uint8_t)(0x21+i*13);
+    u.accounts.card.phase=FV_BACKUP_READY;save(&u,"50-backup");
+    u.accounts.card.phase=FV_BACKUP_VERIFY_FILE;save(&u,"51-compare-backup");
+    u.accounts.card.phase=FV_BACKUP_IMPORTED;u.accounts.card.count=3;save(&u,"52-received");
+    u.accounts.page=UI_AC_FIRST_SAVE;save(&u,"53-first-save");
+    fv_ui_fido_begin(&u,false,0,"PRF SIGN IN prf.example");save(&u,"45-prf");
     return 0;
 }

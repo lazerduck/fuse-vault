@@ -45,8 +45,15 @@ _Static_assert(FV_FIDO_REGION_BASE+J_CONTROL+2u==FV_VOLUME_METADATA_BASE,"FIDO r
 #define J_CLEAN 0u
 #define J_READY 1u
 #define J_RESET 2u
+_Static_assert(FV_ACCOUNTS_BASE+2u*FV_ACCOUNTS_BANK_SECTORS==FV_FIDO_REGION_BASE+J_CONTROL,"local account banks");
 _Static_assert(J_DATA%BATCH==0,"whole initialization batches");
+#if FV_ACCOUNT_BENCH
+_Static_assert(J_HOME==69u && J_START+2u*FV_FIDO_JOURNAL_ENTRIES<FV_ACCOUNTS_BASE-FV_FIDO_REGION_BASE,
+               "isolated RAM fixture geometry");
+#else
+_Static_assert(J_START+2u*FV_FIDO_JOURNAL_ENTRIES==FV_ACCOUNTS_BASE-FV_FIDO_REGION_BASE,"local account start");
 _Static_assert(J_HOME==1758u && J_START+2u*FV_FIDO_JOURNAL_ENTRIES<=J_CONTROL,"journal geometry");
+#endif
 typedef struct {uint64_t seq;unsigned state,count;int policy;uint8_t digest[32];} j_control;
 static fv_block_device_t *j_sd(fv_fido_journal *s){return s->vault->platform->sd;}
 static int j_read(fv_fido_journal *s,unsigned lba,uint8_t *p){return j_sd(s)->ops->read(j_sd(s),FV_FIDO_REGION_BASE+lba,1,p)==FV_BLOCK_OK?0:-1;}

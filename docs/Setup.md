@@ -42,13 +42,15 @@ Formatting initializes the encrypted filesystem and the metadata needed to treat
 
 While locked, the VMK is stored encrypted in the SD card's vault headers. Internal flash holds the security-state journal. The user credential and OTP secrets are needed to recover the VMK into RAM and construct the unlocked session.
 
-The locked home screen offers three choices before credential entry:
+The locked home screen offers three standard choices before credential entry.
+The experimental accounts build adds a fourth.
 
 | Button | Session mode | Files over USB | Passkeys |
 | --- | --- | --- | --- |
 | Up | Passkeys only | No medium available | Enabled |
 | Select | Full unlock | Read and write | Enabled |
 | Down | Read-only files | Read only | Disabled |
+| Back (accounts build) | [Local accounts](Accounts.md) | No file vault. Temporary transfer drive on request | Disabled |
 
 The choices are arranged vertically to match the controls: Up at the top, Select
 in the centre and Down at the bottom. Up is offered when FIDO support is built in.

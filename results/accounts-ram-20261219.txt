@@ -1,0 +1,22 @@
+Hardware secure-boot policy met False
+PASS  Independent RAM vaults with on-board entropy, enrollment and authentication
+PASS  Full and read-only media flags, hidden disk in both restricted modes and local lock
+PASS  Cancel first save, then approve manual password and login
+PASS  Default typing cancellation and USB press/release reports for US and UK layouts
+PASS  Duplicate rejection, 24-character generator, re-lock, persistence and layout reset
+PASS  Ten RFC 4226 codes verified against an independent implementation
+PASS  Random source failure shows a distinct error, withholds the code and locks before any write
+PASS  Failed RAM media sync withholds the code and locks, re-open resumes at the committed counter
+PASS  Invalid seed, duplicate seed, eight-digit HOTP, cancel deletion and confirmed deletion
+PASS  USB pairing file, default cancellation, matching receiver code and read-only sealed backup
+PASS  Modified backup changes the displayed code and fails authentication without writes
+PASS  Two passwords restored after re-lock, HOTP excluded, repeated import writes nothing
+PASS  Accounts permits public FIDO discovery, denies private requests and hides vault files
+PASS  Non-resident PRF registration, signature, two salts, protocols 1 and 2, re-open and refusal
+PASS  Resident PRF registration, signature, two salts, protocols 1 and 2, re-open and refusal
+PASS  20-second auto-hide, value wipe and stale approval rejection
+PASS  Unattended receiver locks and removes the RAM drive after 120 seconds
+PASS  Changing the RAM vault unlock pattern preserves passwords and the HOTP counter
+PASS  32 accounts survive re-lock and journal rollover, 33rd rejected without a write
+Final memory statistics {'total_bytes': 532480, 'fixed_bytes': 470092, 'heap_reserved_bytes': 13236, 'heap_peak_reserved_bytes': 13236, 'uncommitted_bytes': 49152}
+PASS  Board locked with no mounted volume after 352.2 seconds

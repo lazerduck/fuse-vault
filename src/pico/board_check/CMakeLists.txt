@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.20)
+set(PICO_BOARD fuse_vault CACHE STRING "Board")
+list(APPEND PICO_BOARD_HEADER_DIRS "${CMAKE_CURRENT_LIST_DIR}/../platform/boards")
+include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+project(fuse_vault_board_check C CXX ASM)
+set(CMAKE_C_STANDARD 11)
+pico_sdk_init()
+if(NOT PICO_BOARD STREQUAL "fuse_vault")
+  message(FATAL_ERROR "This check requires the Fuse Vault SD wiring")
+endif()
+add_subdirectory(../../../third_party/pico_sd/src pico_sd)
+add_executable(fuse_vault_board_check main.c ../platform/sd_native.c ../platform/entropy.c)
+target_include_directories(fuse_vault_board_check PRIVATE ../platform/include ../../shared/storage/include)
+target_link_libraries(fuse_vault_board_check PRIVATE pico_stdlib no-OS-FatFS-SD-SDIO-SPI-RPi-Pico)
+target_compile_options(fuse_vault_board_check PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(fuse_vault_board_check PRIVATE
+  FV_SD_CLOCK_HZ=25000000 PICO_STACK_SIZE=4096
+  USBD_VID=0xcafe USBD_PID=0x4027 USBD_MANUFACTURER="Fuse Vault" USBD_PRODUCT="Fuse Vault IO CHECK"
+  PICO_ENABLE_USB_RESET_VIA_BAUD_RATE=0 PICO_ENABLE_USB_RESET_VIA_VENDOR_INTERFACE=0)
+pico_enable_stdio_usb(fuse_vault_board_check 1)
+pico_enable_stdio_uart(fuse_vault_board_check 0)
+pico_add_linker_script_override_path(fuse_vault_board_check ${CMAKE_CURRENT_LIST_DIR}/../device/linker FILES pico_flash_region.ld)
+pico_add_extra_outputs(fuse_vault_board_check)

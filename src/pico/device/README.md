@@ -6,6 +6,21 @@ and FIDO HID. It enumerates as `Fuse Vault` with provisional USB ID
 `FV_USB_FIDO` builds the MSC-only profile with ID `cafe:4024`. Core 0 services
 USB and core 1 owns crypto, entropy, SD and device authority.
 
+`FV_LOCAL_ACCOUNTS=ON` selects the experimental `cafe:4025` profile with
+a keyboard HID on interface 2. The first save or import changes journal
+compatibility. See [Local accounts](../../../docs/Accounts.md) before testing.
+`FV_REQUIRE_SECURE_BOOT=ON` adds a pre-enrollment boot policy check for
+[signed recovery rehearsals](../../../docs/SignedRecovery.md). Leave it off
+on ordinary development boards. Both product options require the physical
+UI and FIDO with the serial console disabled.
+
+For automated account checks, the separate
+[RAM-only image](../../../docs/HardwareBench.md#test-accounts-in-ram)
+uses `FV_ACCOUNT_BENCH=ON`, USB ID `cafe:4026` and a vendor-defined HID
+report. Its target excludes the physical SD and enrollment adapters.
+The serial test driver can view screens and send button events. Never
+use this image for real credentials.
+
 `FV_USB_DEBUG_CDC=ON` includes the development serial console and its ASCII
 command dispatcher. This profile retains `cafe:4022`, the product name
 `Fuse Vault SECURITY DEBUG` and CDC interfaces 0 and 1. MSC and FIDO, when
@@ -117,17 +132,18 @@ when it finishes. None of these commands is intended as a production host API.
 
 ## Entropy implementation and remaining work
 
-`src/pico/platform/entropy.c` uses chain 0, sample period 100 system clocks and
+`src/pico/platform/entropy.c` uses chain 0, sample period 400 system clocks and
 normal VN/CRNGT/autocorrelation checks. Each 192-bit collection has a one-second
-bound; health failure/timeout aborts the operation. These development parameters
-follow [RP2350 datasheet §12.12](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf).
+bound. A health failure or timeout aborts the operation. See
+[RP2350 datasheet §12.12](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf)
+and the [board comparison](../../../results/accounts-ram-20261219.md).
 `pico_rand` is not linked or used. Mbed TLS CTR-DRBG consumes 48 entropy bytes for
 initialization/reseeding and reseeds every generation request. Its standard
 self-test runs before bring-up use. Diagnostics return status/timings only.
 
-This is an implemented candidate entropy adapter, not a claim of characterized
-min-entropy, certification or hardware-tested reliability. The first board run passed the source smoke test; qualification still includes temperature,
-clock and supply conditions and failure recovery policy. There is no fallback to
+This development adapter still reports occasional health failures.
+Qualification must cover temperature, clock and supply conditions, entropy
+assessment and failure recovery policy. There is no fallback to
 SDK PRNG, serial numbers, timers or test seeds on entropy failure.
 
 The current allocation is a raw status mask on OTP page 3 and 228 token slots

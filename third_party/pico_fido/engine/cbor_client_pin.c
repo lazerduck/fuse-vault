@@ -169,31 +169,27 @@ static int regenerate(void) {
 }
 
 static int kdf(uint8_t protocol, const mbedtls_mpi *z, uint8_t *sharedSecret) {
-    int ret = 0;
     uint8_t buf[32];
-    ret = mbedtls_mpi_write_binary(z, buf, sizeof(buf));
-    if (ret != 0) {
-        return ret;
+    int ret = mbedtls_mpi_write_binary(z, buf, sizeof(buf));
+    const mbedtls_md_info_t *md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+    if (!ret && protocol == 1) {
+        ret = mbedtls_md(md, buf, sizeof(buf), sharedSecret);
+    } else if (!ret && protocol == 2) {
+        ret = mbedtls_hkdf(md, NULL, 0, buf, sizeof(buf), (uint8_t *)"CTAP2 HMAC key", 14, sharedSecret, 32);
+        if (!ret) ret = mbedtls_hkdf(md, NULL, 0, buf, sizeof(buf), (uint8_t *)"CTAP2 AES key", 13, sharedSecret + 32, 32);
+    } else {
+        ret = -1;
     }
-    if (protocol == 1) {
-        return mbedtls_md(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), buf, sizeof(buf), sharedSecret);
-    }
-    else if (protocol == 2) {
-        const mbedtls_md_info_t *md_info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
-        ret = mbedtls_hkdf(md_info, NULL, 0, buf, sizeof(buf), (uint8_t *) "CTAP2 HMAC key", 14, sharedSecret, 32);
-        if (ret != 0) {
-            return ret;
-        }
-        return mbedtls_hkdf(md_info, NULL, 0, buf, sizeof(buf), (uint8_t *) "CTAP2 AES key", 13, sharedSecret + 32, 32);
-    }
-    return -1;
+    mbedtls_platform_zeroize(buf, sizeof(buf));
+    return ret;
 }
 
 int ecdh(uint8_t protocol, const mbedtls_ecp_point *Q, uint8_t *sharedSecret) {
+    if (!hkey_init || mbedtls_ecp_check_pubkey(&hkey.ctx.mbed_ecdh.grp, Q)) return -1;
     mbedtls_mpi z;
     mbedtls_mpi_init(&z);
     int ret = mbedtls_ecdh_compute_shared(&hkey.ctx.mbed_ecdh.grp, &z, Q, &hkey.ctx.mbed_ecdh.d, random_fill_iterator, NULL);
-    ret = kdf(protocol, &z, sharedSecret);
+    if (!ret) ret = kdf(protocol, &z, sharedSecret);
     mbedtls_mpi_free(&z);
     return ret;
 }
@@ -235,7 +231,7 @@ int encrypt(uint8_t protocol, const uint8_t *key, const uint8_t *in, uint16_t in
         return aes_encrypt(CONST_BYTE_ARRAY(key, 32), NULL, PICOKEYS_AES_MODE_CBC, BYTE_ARRAY(out, in_len));
     }
     else if (protocol == 2) {
-        random_fill_buffer(BYTE_ARRAY(out, IV_SIZE));
+        if (random_fill_buffer(BYTE_ARRAY(out, IV_SIZE))) return -1;
         memcpy(out + IV_SIZE, in, in_len);
         return aes_encrypt(CONST_BYTE_ARRAY(key + 32, 32), out, PICOKEYS_AES_MODE_CBC, BYTE_ARRAY(out + IV_SIZE, in_len));
     }
@@ -292,11 +288,13 @@ int verify_hmac_secret(uint8_t protocol, const uint8_t *key, const uint8_t *data
     if (ret != 0) {
         return ret;
     }
-    return mbedtls_ct_memcmp(sign, hmac, expected_len);
+    ret = mbedtls_ct_memcmp(sign, hmac, expected_len);
+    mbedtls_platform_zeroize(hmac, sizeof(hmac));
+    return ret;
 }
 
 static int initialize(void) {
-    regenerate();
+    if (regenerate()) return -1;
     return resetPinUvAuthToken();
 }
 
@@ -399,8 +397,8 @@ int cbor_client_pin(const uint8_t *data, size_t len) {
     CBOR_CHECK(cbor_parser_init(data, len, 0, &parser, &map));
     uint64_t val_c = 1;
     uint8_t keydev[32] = {0};
-    if (hkey_init == false) {
-        initialize();
+    if (!hkey_init && initialize()) {
+        CBOR_ERROR(CTAP2_ERR_PROCESSING);
     }
     CBOR_PARSE_MAP_START(map, 1)
     {

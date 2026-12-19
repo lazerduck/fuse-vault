@@ -43,6 +43,8 @@ bool fv_fido_engine_open(uint8_t store[FV_FIDO_STORE_BYTES],
     const uint8_t root[32], const uint8_t device_id[16],
     const fv_fido_engine_ops_t *ops);
 void fv_fido_engine_close(void);
+/* Only meaningful inside the synchronous presence callback. */
+bool fv_fido_engine_prf_requested(void);
 /* Local-only persistent UV reuse policy: 0 strict, 1 unlocked session.
  * Missing setting defaults to strict; unknown encodings fail closed. */
 bool fv_fido_engine_uv_policy(bool write,uint8_t *mode);
