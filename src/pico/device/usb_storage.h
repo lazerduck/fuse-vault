@@ -31,6 +31,8 @@ bool fv_usb_async_take(fv_usb_response *response);
 void fv_usb_async_wait(void);
 /* Called by the local TinyUSB command-boundary extension before READ/WRITE10. */
 bool fv_usb_storage_begin(uint8_t lun,bool write,uint32_t lba,uint32_t bytes,uint16_t block_size);
+/* Core 0 releases the payload before TinyUSB reuses the endpoint for BOT. */
+void fv_usb_storage_release_payload(void);
 void fv_usb_storage_execute(const fv_usb_request *,fv_usb_response *);
 void fv_usb_storage_poll(void);
 void fv_usb_storage_clear_transport(void);

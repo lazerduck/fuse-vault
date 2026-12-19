@@ -15,6 +15,13 @@ static uint32_t transport_bytes;
 static void wipe(void *buffer,uint32_t bytes) {
     volatile uint8_t *p=buffer;while(bytes--)*p++=0;
 }
+void fv_usb_storage_release_payload(void){
+    /* The next CSW and CBW share the payload buffer. A later lock must
+     * never wipe a status or an incoming command waiting for tud_task(). */
+    if(transport_buffer)wipe(transport_buffer,transport_bytes);
+    transport_buffer=NULL;
+    transport_bytes=0;
+}
 static bool command_active,command_write,pending,ready,final_write;
 static uint32_t command_lba,command_left,pending_bytes;
 static uint32_t command_generation;
@@ -29,7 +36,7 @@ static void clear_pipeline(void){
     pending=ready=final_write=command_active=false;
     permission=(fv_usb_response){0};
     wipe(scratch,sizeof(scratch));
-    if(transport_buffer)wipe(transport_buffer,transport_bytes);
+    fv_usb_storage_release_payload();
 }
 void fv_usb_storage_clear_transport(void) {
     clear_pipeline();activity_read=activity_write=0;
