@@ -123,4 +123,27 @@ credential preserves it. Losing the passkey can mean losing access to data
 encrypted with that result, so arrange another recovery method first.
 
 The USB HID simulation verifies one and two inputs with python-fido2, including
-reconnects. Browser and application support still need checking on hardware.
+reconnects, credential changes, discoverable and non-discoverable credentials.
+Browser and application support still need checking on hardware.
+
+### Optional browser check
+
+On a trusted development computer with python-fido2 installed, start the
+existing loopback test page from the repository root.
+
+```sh
+python3 src/host/tools/fido_web/server.py --database /tmp/fv-prf-test.sqlite3
+```
+
+Visit [localhost](http://localhost:8000) in a browser with WebAuthn support.
+Check **Check WebAuthn PRF**, register a disposable passkey on Fuse Vault
+and sign in twice with that same credential. Confirm the site and request on
+the device. Some clients can enable PRF during registration but only return
+results on sign-in. Successful ordinary sign-in alone does not demonstrate PRF.
+
+The page picks two random inputs, compares hashes of the decrypted results in
+page memory and reports whether both match. It omits client extension results
+from requests to the test server. The signed authenticator data can still
+contain the encrypted CTAP extension output. Reload to clear the comparison.
+The server keeps public test credentials in the chosen database. No part of
+the local password, HOTP or transfer workflow depends on this page.

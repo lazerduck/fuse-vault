@@ -82,8 +82,8 @@ int fv_ctap_prf_parse(CborValue *value, fv_ctap_prf *r) {
     if (cbor_value_leave_container(value, &it)) return CTAP2_ERR_INVALID_CBOR;
     if ((seen & 7) != 7) return CTAP2_ERR_MISSING_PARAMETER;
     size_t iv = r->protocol == 2 ? 16 : 0;
-    if ((r->salts_len != 32 + iv && r->salts_len != 64 + iv) || r->tag_len != 16 + iv)
-        return CTAP1_ERR_INVALID_LEN;
+    if (r->salts_len != 32 + iv && r->salts_len != 64 + iv) return CTAP1_ERR_INVALID_PARAMETER;
+    if (r->tag_len != 16 + iv) return CTAP2_ERR_PIN_AUTH_INVALID;
     fv_pico_mark_prf();
     return 0;
 }

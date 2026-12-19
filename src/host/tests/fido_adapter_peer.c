@@ -50,8 +50,9 @@ int fv_fido_verify_secret(const uint8_t *secret,size_t n){
     if(fv_session_timeout_poll(clock_ms,access_generation))return FV_VAULT_DENIED;
     if(access_mode!=FV_ACCESS_LOCKED && !fv_access_fido(access_mode))return FV_VAULT_DENIED;
     assert(n==1 && secret[0]==UI_UP);verifications++;
-    const uint8_t good[]="fixture secret",bad[]="wrong";
-    const uint8_t *value=wrong_secret?bad:good;size_t length=wrong_secret?sizeof(bad)-1:sizeof(good)-1;
+    const uint8_t good[]="fixture secret",changed[]="replacement fixture secret",bad[]="wrong";
+    const uint8_t *value=wrong_secret?bad:fixture.credential_changed?changed:good;
+    size_t length=strlen((const char *)value);
     int r=fixture.vault.unlocked?fv_vault_reverify(&fixture.vault,value,length):fv_vault_unlock(&fixture.vault,&fixture.platform,value,length);
     if(r)fv_fido_lock_session();else if(access_mode==FV_ACCESS_LOCKED){access_mode=FV_ACCESS_PASSKEYS_ONLY;fv_usb_publish_generation(access_generation+1);}
     return r;
@@ -114,6 +115,10 @@ int main(void){
     while(fgets(line,sizeof(line),stdin)){
         if(!strcmp(line,"descriptor\n")){const uint8_t *d=tud_hid_descriptor_report_cb(0);for(size_t i=0;i<sizeof(fv_fido_hid_report_descriptor);i++)printf("%02x",d[i]);puts("");}
         else if(!strcmp(line,"reopen\n")){connect_device();puts("ok");}
+        else if(!strcmp(line,"change-unlock\n")){
+            fv_fido_lock_session();fv_fido_fixture_unlock(&fixture);
+            fv_fido_fixture_change(&fixture);connect_device();puts("ok");
+        }
         else if(!strncmp(line,"mode ",5)){
             unsigned mode;assert(sscanf(line+5,"%u",&mode)==1);
             fv_fido_lock_session();if(mode)fv_fido_fixture_unlock(&fixture);

@@ -204,6 +204,9 @@ int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {
     if (pinUvAuthProtocol_present && pinUvAuthProtocol != 1 && pinUvAuthProtocol != 2) {
         CBOR_ERROR(CTAP1_ERR_INVALID_PARAMETER);
     }
+    if (options.up == pfalse && extensions.hmac_secret == ptrue) {
+        CBOR_ERROR(CTAP2_ERR_UNSUPPORTED_OPTION);
+    }
     rp_id = rpId.data;
     user_name = NULL;
     display_name = NULL;
@@ -292,10 +295,6 @@ int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {
             // Check pinUvAuthToken permissions. See 6.2.2.4
         }
         bool silent = (up == false && uv == false);
-
-        if (options.up == pfalse && extensions.hmac_secret == ptrue) {
-            CBOR_ERROR(CTAP2_ERR_INVALID_OPTION);
-        }
 
         if (allowList_len > 0) {
             for (size_t e = 0; e < allowList_len; e++) {

@@ -41,6 +41,14 @@ if(FV_FIDO_CLIENT_MISSING)
 endif()
 add_test(NAME fido_web_http COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_web_http_tests.py)
+find_program(FV_NODE NAMES node)
+if(FV_NODE)
+  execute_process(COMMAND ${FV_NODE} -p "process.versions.node" OUTPUT_VARIABLE FV_NODE_VERSION
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(FV_NODE_VERSION VERSION_GREATER_EQUAL 18)
+    add_test(NAME fido_web_prf COMMAND ${FV_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_web_prf_tests.cjs)
+  endif()
+endif()
 add_test(NAME fido_web COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_web_tests.py $<TARGET_FILE:fido_journal_peer>)
 set_tests_properties(fido_web PROPERTIES TIMEOUT 120)
