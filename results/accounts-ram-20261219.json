@@ -1,0 +1,256 @@
+{
+  "date": "2026-12-19",
+  "target": "One Fuse Vault RP2354 board",
+  "groups_per_run": 256,
+  "blocks_per_group_max": 16,
+  "sd_reads_per_window": 2,
+  "sd_sectors_per_read": 8,
+  "explanation": "Each group ends on its first failed block. Health warnings abort a group even when the JSON transport command succeeded. The time includes host overhead.",
+  "sampling_period_100_clocks": {
+    "before_usb": [
+      {
+        "sd_ok": true,
+        "initializations": 4,
+        "matched_pairs": 256,
+        "sectors_per_read": 8,
+        "rng_groups": 256,
+        "rng_blocks": 3352,
+        "rng_failures": 80,
+        "rng_status_or": 14,
+        "timeouts": 0
+      },
+      {
+        "sd_ok": true,
+        "initializations": 4,
+        "matched_pairs": 256,
+        "sectors_per_read": 8,
+        "rng_groups": 256,
+        "rng_blocks": 3773,
+        "rng_failures": 36,
+        "rng_status_or": 14,
+        "timeouts": 0,
+        "autocorrelation": 30,
+        "continuous": 3,
+        "von_neumann": 3
+      }
+    ],
+    "usb_active": [
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4096,
+        "rng_failures": 0,
+        "rng_status_or": 0,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 0,
+        "von_neumann": 0
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4096,
+        "rng_failures": 0,
+        "rng_status_or": 0,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 0,
+        "von_neumann": 0
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4069,
+        "rng_failures": 2,
+        "rng_status_or": 4,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 2,
+        "von_neumann": 0
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4083,
+        "rng_failures": 1,
+        "rng_status_or": 4,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 1,
+        "von_neumann": 0
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4096,
+        "rng_failures": 0,
+        "rng_status_or": 0,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 0,
+        "von_neumann": 0
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4069,
+        "rng_failures": 3,
+        "rng_status_or": 4,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 3,
+        "von_neumann": 0
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4075,
+        "rng_failures": 4,
+        "rng_status_or": 4,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 4,
+        "von_neumann": 0
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4096,
+        "rng_failures": 0,
+        "rng_status_or": 0,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 0,
+        "von_neumann": 0
+      }
+    ]
+  },
+  "sampling_period_400_clocks": {
+    "before_usb": [
+      {
+        "sd_ok": true,
+        "initializations": 4,
+        "matched_pairs": 256,
+        "sectors_per_read": 8,
+        "rng_groups": 256,
+        "rng_blocks": 4096,
+        "rng_failures": 0,
+        "rng_status_or": 0,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 0,
+        "von_neumann": 0
+      },
+      {
+        "sd_ok": true,
+        "initializations": 4,
+        "matched_pairs": 256,
+        "sectors_per_read": 8,
+        "rng_groups": 256,
+        "rng_blocks": 4096,
+        "rng_failures": 0,
+        "rng_status_or": 0,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 0,
+        "von_neumann": 0
+      }
+    ],
+    "usb_active": [
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4096,
+        "rng_failures": 0,
+        "rng_status_or": 0,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 0,
+        "von_neumann": 0,
+        "host_seconds": 9.448
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4082,
+        "rng_failures": 2,
+        "rng_status_or": 4,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 2,
+        "von_neumann": 0,
+        "host_seconds": 9.527
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4080,
+        "rng_failures": 1,
+        "rng_status_or": 4,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 1,
+        "von_neumann": 0,
+        "host_seconds": 9.668
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4096,
+        "rng_failures": 0,
+        "rng_status_or": 0,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 0,
+        "von_neumann": 0,
+        "host_seconds": 9.574
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4096,
+        "rng_failures": 0,
+        "rng_status_or": 0,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 0,
+        "von_neumann": 0,
+        "host_seconds": 9.602
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4090,
+        "rng_failures": 1,
+        "rng_status_or": 4,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 1,
+        "von_neumann": 0,
+        "host_seconds": 9.59
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4096,
+        "rng_failures": 0,
+        "rng_status_or": 0,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 0,
+        "von_neumann": 0,
+        "host_seconds": 9.464
+      },
+      {
+        "rng_groups": 256,
+        "rng_blocks": 4096,
+        "rng_failures": 0,
+        "rng_status_or": 0,
+        "timeouts": 0,
+        "autocorrelation": 0,
+        "continuous": 0,
+        "von_neumann": 0,
+        "host_seconds": 9.464
+      }
+    ]
+  },
+  "hotp_events_100_clocks": [
+    {
+      "error": -3,
+      "status": 4,
+      "locked": true,
+      "next_test_counter": 6
+    },
+    {
+      "error": -7,
+      "status": 4,
+      "locked": true,
+      "next_test_counter": 8
+    }
+  ]
+}
