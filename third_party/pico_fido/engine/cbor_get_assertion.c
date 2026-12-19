@@ -30,6 +30,7 @@
 #include "apdu.h"
 #include "cbor_make_credential.h"
 #include "credential.h"
+#include "hmac_secret.h"
 #include "mbedtls/sha256.h"
 #include "random.h"
 
@@ -93,7 +94,7 @@ err:
 
 int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {
     size_t resp_size = 0;
-    uint64_t pinUvAuthProtocol = 0, hmacSecretPinUvAuthProtocol = 1;
+    uint64_t pinUvAuthProtocol = 0;
     CredOptions options = { 0 };
     CredExtensions extensions = { 0 };
     CborParser parser;
@@ -107,8 +108,7 @@ int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {
     size_t allowList_len = 0, creds_len = 0;
     uint8_t *aut_data = NULL;
     bool asserted = false, up = false, uv = false, pinUvAuthProtocol_present = false;
-    int64_t kty = 2, alg = 0, crv = 0;
-    CborByteString kax = { 0 }, kay = { 0 }, salt_enc = { 0 }, salt_auth = { 0 };
+    fv_ctap_prf prf = {0};
     const bool *credBlob = NULL;
 
     CBOR_CHECK(cbor_parser_init(data, len, 0, &parser, &map));
@@ -166,27 +166,7 @@ int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {
                 CBOR_FIELD_GET_KEY_TEXT(2);
                 if (strcmp(_fd2, "hmac-secret") == 0) {
                     extensions.hmac_secret = ptrue;
-                    uint64_t ukey = 0;
-                    CBOR_PARSE_MAP_START(_f2, 3)
-                    {
-                        CBOR_FIELD_GET_UINT(ukey, 3);
-                        if (ukey == 0x01) {
-                            CBOR_CHECK(COSE_read_key(&_f3, &kty, &alg, &crv, &kax, &kay));
-                        }
-                        else if (ukey == 0x02) {
-                            CBOR_FIELD_GET_BYTES(salt_enc, 3);
-                        }
-                        else if (ukey == 0x03) {
-                            CBOR_FIELD_GET_BYTES(salt_auth, 3);
-                        }
-                        else if (ukey == 0x04) {
-                            CBOR_FIELD_GET_UINT(hmacSecretPinUvAuthProtocol, 3);
-                        }
-                        else {
-                            CBOR_ADVANCE(3);
-                        }
-                    }
-                    CBOR_PARSE_MAP_END(_f2, 3);
+                    CBOR_CHECK(fv_ctap_prf_parse(&_f2, &prf));
                     continue;
                 }
                 CBOR_FIELD_KEY_TEXT_VAL_BOOL(2, "credBlob", credBlob);
@@ -311,20 +291,6 @@ int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {
             flags |= FIDO2_AUT_FLAG_UV;
             // Check pinUvAuthToken permissions. See 6.2.2.4
         }
-        if (extensions.present == true && extensions.hmac_secret == ptrue) {
-            if (kax.present == false || kay.present == false || crv == 0 || alg == 0 ||
-                salt_enc.present == false || salt_auth.present == false) {
-                CBOR_ERROR(CTAP2_ERR_MISSING_PARAMETER);
-            }
-            if (hmacSecretPinUvAuthProtocol != 1 && hmacSecretPinUvAuthProtocol != 2) {
-                CBOR_ERROR(CTAP1_ERR_INVALID_PARAMETER);
-            }
-            if ((salt_enc.len != 32 && salt_enc.len != 48 && salt_enc.len != 64 && salt_enc.len != 80) ||
-                (salt_auth.len != 16 && salt_auth.len != 32)) {
-                CBOR_ERROR(CTAP1_ERR_INVALID_LEN);
-            }
-        }
-
         bool silent = (up == false && uv == false);
 
         if (options.up == pfalse && extensions.hmac_secret == ptrue) {
@@ -542,6 +508,7 @@ int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {
                 }
                 numberOfCredentialsx = numberOfCredentials;
                 datax = (uint8_t *) calloc(1, len);
+                if (!datax) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }
                 memcpy(datax, data, len);
                 lenx = len;
                 flagsx = flags;
@@ -612,58 +579,7 @@ int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {
 
                 CBOR_CHECK(cbor_encode_text_stringz(&mapEncoder, "hmac-secret"));
 
-                uint8_t sharedSecret[64] = {0};
-                mbedtls_ecp_point Qp;
-                mbedtls_ecp_point_init(&Qp);
-                mbedtls_mpi_lset(&Qp.Z, 1);
-                if (mbedtls_mpi_read_binary(&Qp.X, kax.data, kax.len) != 0) {
-                    mbedtls_ecp_point_free(&Qp);
-                    CBOR_ERROR(CTAP1_ERR_INVALID_PARAMETER);
-                }
-                if (mbedtls_mpi_read_binary(&Qp.Y, kay.data, kay.len) != 0) {
-                    mbedtls_ecp_point_free(&Qp);
-                    CBOR_ERROR(CTAP1_ERR_INVALID_PARAMETER);
-                }
-                ret = ecdh((uint8_t)hmacSecretPinUvAuthProtocol, &Qp, sharedSecret);
-                mbedtls_ecp_point_free(&Qp);
-                if (ret != 0) {
-                    mbedtls_platform_zeroize(sharedSecret, sizeof(sharedSecret));
-                    CBOR_ERROR(CTAP1_ERR_INVALID_PARAMETER);
-                }
-                if (verify_hmac_secret((uint8_t)hmacSecretPinUvAuthProtocol, sharedSecret, salt_enc.data, (uint16_t)salt_enc.len, salt_auth.data, (uint16_t)salt_auth.len) != 0) {
-                    mbedtls_platform_zeroize(sharedSecret, sizeof(sharedSecret));
-                    CBOR_ERROR(CTAP2_ERR_PIN_AUTH_INVALID);
-                }
-                uint8_t salt_dec[64] = {0};
-                size_t poff = ((size_t)hmacSecretPinUvAuthProtocol - 1u) * IV_SIZE;
-                if (salt_enc.len != 32 + poff && salt_enc.len != 64 + poff) {
-                    mbedtls_platform_zeroize(sharedSecret, sizeof(sharedSecret));
-                    CBOR_ERROR(CTAP1_ERR_INVALID_PARAMETER);
-                }
-                ret = decrypt((uint8_t)hmacSecretPinUvAuthProtocol, sharedSecret, salt_enc.data, (uint16_t)salt_enc.len, salt_dec);
-                if (ret != 0) {
-                    mbedtls_platform_zeroize(sharedSecret, sizeof(sharedSecret));
-                    CBOR_ERROR(CTAP1_ERR_INVALID_PARAMETER);
-                }
-                uint8_t cred_random[64] = {0}, *crd = NULL;
-                ret = credential_derive_hmac_key(key_seed, key_seed_len, cred_random);
-                if (ret != 0) {
-                    mbedtls_platform_zeroize(sharedSecret, sizeof(sharedSecret));
-                    CBOR_ERROR(CTAP1_ERR_INVALID_PARAMETER);
-                }
-                if (flags & FIDO2_AUT_FLAG_UV) {
-                    crd = cred_random + 32;
-                }
-                else {
-                    crd = cred_random;
-                }
-                uint8_t out1[64] = {0}, hmac_res[80] = {0};
-                mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), crd, 32, salt_dec, 32, out1);
-                if ((uint8_t)salt_enc.len == 64 + poff) {
-                    mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), crd, 32, salt_dec + 32, 32, out1 + 32);
-                }
-                encrypt((uint8_t)hmacSecretPinUvAuthProtocol, sharedSecret, out1, (uint16_t)(salt_enc.len - poff), hmac_res);
-                CBOR_CHECK(cbor_encode_byte_string(&mapEncoder, hmac_res, salt_enc.len));
+                CBOR_CHECK(fv_ctap_prf_encode(&mapEncoder, &prf, key_seed, key_seed_len, flags));
             }
             if (extensions.thirdPartyPayment == ptrue) {
                 CBOR_CHECK(cbor_encode_text_stringz(&mapEncoder, "thirdPartyPayment"));
@@ -830,10 +746,6 @@ err:
     CBOR_FREE_BYTE_STRING(clientDataHash);
     CBOR_FREE_BYTE_STRING(pinUvAuthParam);
     CBOR_FREE_BYTE_STRING(rpId);
-    CBOR_FREE_BYTE_STRING(kax);
-    CBOR_FREE_BYTE_STRING(kay);
-    CBOR_FREE_BYTE_STRING(salt_enc);
-    CBOR_FREE_BYTE_STRING(salt_auth);
     if (asserted == false) {
         for (int i = 0; i < MAX_CREDENTIAL_COUNT_IN_LIST; i++) {
             credential_free(&creds[i]);

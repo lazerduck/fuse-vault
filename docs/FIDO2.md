@@ -109,3 +109,18 @@ behaviour. Reset is logical removal, not a promise of forensic SD erasure.
 On 26 November 2026, the bench requested a USB power cut after observing a staged journal write during a second passkey registration. The board returned locked and the host received no registration reply. After unlock, the original passkey signed a fresh challenge and resident discovery returned `NO_CREDENTIALS` for the second test site.
 
 Hardware acceptance still needs to cover recovery of a committed update whose reply was lost, interruption during journal replay, memory use under combined USB/FIDO workloads and the remaining session-cleanup paths. [Hardware qualification plan](ProductionReadiness.md)
+
+## Deriving an application secret
+
+The FIDO build advertises [hmac-secret and hmac-secret-mc](https://fidoalliance.org/specs/fido-v2.2-ps-20250714/fido-client-to-authenticator-protocol-v2.2-ps-20250714.html#sctn-hmac-secret-extension).
+Supporting clients can use them for [WebAuthn PRF](https://www.w3.org/TR/webauthn-3/#prf-extension).
+Ordinary registration can request support without evaluating the function.
+When a registration or sign-in requests a result, the approval screen says
+**SHARE PRF**. Check the site and only approve if you intend to release an
+application secret. The client can retain it and use it after the vault locks.
+The same passkey and same input give the same result. Changing the vault
+credential preserves it. Losing the passkey can mean losing access to data
+encrypted with that result, so arrange another recovery method first.
+
+The USB HID simulation verifies one and two inputs with python-fido2, including
+reconnects. Browser and application support still need checking on hardware.

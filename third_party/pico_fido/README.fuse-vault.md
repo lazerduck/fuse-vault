@@ -77,3 +77,13 @@ The dynamic file table has 4608 entries of capacity and 5003 hash slots; the RP
 index is bounded by 512. Host reset uses the platform's restartable destructive
 initialization and retains the UV policy. RAM-backed compatibility tests retain
 the previous reset implementation. See the shared storage format documentation.
+
+### HMAC-secret port
+
+Discovery includes `hmac-secret` and `hmac-secret-mc`. The two upstream handlers
+share a bounded parser and a single checked implementation in
+`engine/hmac_secret.c`. It uses the pinned credential derivation, requires UV
+and presence, checks the negotiated ECDH protocol, clears intermediate material
+and signals PRF output to the local approval UI. The independent HID tests
+exercise credentials and both protocol versions. This does not change the
+credential encoding or claim full CTAP 2.2 support.

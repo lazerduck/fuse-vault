@@ -859,16 +859,15 @@ int credential_import(const credential_import_record_t *record) {
 
 int credential_derive_hmac_key(const uint8_t *cred_id, size_t cred_id_len, uint8_t *outk) {
     memset(outk, 0, 64);
-    int r = 0;
-    if ((r = load_keydev(outk)) != 0) {
-        return r;
+    const mbedtls_md_info_t *md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA512);
+    if (!cred_id || cred_id_len < CRED_PROTO_LEN || load_keydev(outk) ||
+        mbedtls_md_hmac(md, outk, 32, (const uint8_t *)"SLIP-0022", 9, outk) ||
+        mbedtls_md_hmac(md, outk, 32, cred_id, CRED_PROTO_LEN, outk) ||
+        mbedtls_md_hmac(md, outk, 32, (const uint8_t *)"hmac-secret", 11, outk) ||
+        mbedtls_md_hmac(md, outk, 32, cred_id, cred_id_len, outk)) {
+        mbedtls_platform_zeroize(outk, 64);
+        return -1;
     }
-    const mbedtls_md_info_t *md_info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA512);
-
-    mbedtls_md_hmac(md_info, outk, 32, (uint8_t *) "SLIP-0022", 9, outk);
-    mbedtls_md_hmac(md_info, outk, 32, (uint8_t *) cred_id, CRED_PROTO_LEN, outk);
-    mbedtls_md_hmac(md_info, outk, 32, (uint8_t *) "hmac-secret", 11, outk);
-    mbedtls_md_hmac(md_info, outk, 32, cred_id, cred_id_len, outk);
     return 0;
 }
 

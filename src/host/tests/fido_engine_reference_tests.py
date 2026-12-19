@@ -64,7 +64,7 @@ def exercise(executable, protocol_type, encrypted=False):
     try:
         ctap = Ctap2(dev)
         assert ctap.info.versions == ['FIDO_2_0', 'FIDO_2_1']
-        assert ctap.info.extensions == []
+        assert ctap.info.extensions == ['hmac-secret', 'hmac-secret-mc']
         assert ctap.info.algorithms == [{'alg': -7, 'type': 'public-key'}]
         assert ctap.info.options['rk'] and ctap.info.options['uv']
         assert ctap.info.options['alwaysUv'] and 'clientPin' not in ctap.info.options

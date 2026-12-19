@@ -14,6 +14,7 @@ queue_t commands,ui_responses,storage_responses;
 atomic_bool fv_ui_maintenance;
 static uint64_t clock_ms=100;
 #include <inttypes.h>
+static char last_approval[128];
 static bool command_queued,approval=true,cancel_prompt,wrong_secret,reset_queued,late_cancel,early_cancel,local_flow,local_race;
 static bool lock_after_worker,lock_after_report,fragment_test;
 static bool timeout_prompt,timeout_before_verify,timeout_after_worker,timeout_after_report;
@@ -68,7 +69,7 @@ void fv_fido_pump(void){
         if(cancel_prompt){atomic_store(&cancel,true);return;}
         if(reset_queued){fv_fido_disconnect();reset_queued=false;return;}
         if(prompt.secret){fv_ui_keypress(&ui,UI_UP);fv_ui_keypress(&ui,UI_SELECT);}
-        else {approvals++;fv_ui_keypress(&ui,approval?UI_SELECT:UI_BACK);}
+        else {memcpy(last_approval,ui.fido_label,sizeof(last_approval));approvals++;fv_ui_keypress(&ui,approval?UI_SELECT:UI_BACK);}
     }
     fv_fido_ui_poll(&ui);
 }
@@ -119,6 +120,7 @@ int main(void){
             access_mode=(fv_access_mode)mode;if(mode)fv_usb_publish_generation(access_generation+1);fv_device_ui_media_changed(mode!=0);
             puts("ok");
         }
+        else if(!strcmp(line,"last-approval\n"))puts(last_approval);
         else if(!strcmp(line,"scope\n")){printf("%u %u %u\n",access_mode,fixture.vault.unlocked,engine_open);}
         else if(!strcmp(line,"invalidate\n")){transport_invalidated=true;puts("ok");}
         else if(!strcmp(line,"clear-invalidation\n")){transport_invalidated=false;puts("ok");}

@@ -54,7 +54,9 @@ static void render_fido_policy_screen(fv_ui *u) {
 static void render_fido_approve(fv_ui *u) {
     const char *site = u->fido_label;
     const char *title = "PASSKEY REQUEST";
-    if (!strncmp(site, "SIGN IN ", 8)) { title = "APPROVE SIGN IN?"; site += 8; }
+    if (!strncmp(site, "PRF SIGN IN ", 12)) { title = "SIGN IN + SHARE PRF?"; site += 12; }
+    else if (!strncmp(site, "PRF REGISTER ", 13)) { title = "CREATE + SHARE PRF?"; site += 13; }
+    else if (!strncmp(site, "SIGN IN ", 8)) { title = "APPROVE SIGN IN?"; site += 8; }
     else if (!strncmp(site, "REGISTER ", 9)) { title = "CREATE PASSKEY?"; site += 9; }
     ui_draw_header(u, title, NULL);
     size_t length = strlen(site);

@@ -56,3 +56,6 @@ add_test(NAME fido_encrypted_engine COMMAND fido_journal_peer)
 add_test(NAME fido_journal_reference COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_journal_reference_tests.py $<TARGET_FILE:fido_journal_peer>)
 set_tests_properties(fido_journal_reference PROPERTIES TIMEOUT 900)
+add_test(NAME fido_prf COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/fido_prf_tests.py $<TARGET_FILE:fido_adapter_peer>)
+set_tests_properties(fido_prf PROPERTIES TIMEOUT 60)

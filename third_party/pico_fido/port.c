@@ -60,6 +60,9 @@ bool fv_pico_reset_allowed(void) {
     return platform.reset_allowed?platform.reset_allowed(platform.context):
         (uint32_t)(board_millis()-session_started)<10000u;
 }
+static bool prf_requested;
+void fv_pico_mark_prf(void) { prf_requested = true; }
+bool fv_fido_engine_prf_requested(void) { return prf_requested; }
 bool fv_pico_has_uv(void) { return platform.verify_user != NULL; }
 uint8_t fv_pico_uv_retries(void) { return platform.uv_retries ? platform.uv_retries(platform.context) : 0; }
 bool fv_pico_verify_user(const uint8_t *rp_hash) {
@@ -190,7 +193,9 @@ static int engine_get_info(bool configured) {
     CBOR_CHECK(cbor_encode_uint(&m,1)); CBOR_CHECK(cbor_encoder_create_array(&m,&a,2));
     CBOR_CHECK(cbor_encode_text_stringz(&a,"FIDO_2_0"));
     CBOR_CHECK(cbor_encode_text_stringz(&a,"FIDO_2_1")); CBOR_CHECK(cbor_encoder_close_container(&m,&a));
-    CBOR_CHECK(cbor_encode_uint(&m,2)); CBOR_CHECK(cbor_encoder_create_array(&m,&a,0));
+    CBOR_CHECK(cbor_encode_uint(&m,2)); CBOR_CHECK(cbor_encoder_create_array(&m,&a,2));
+    CBOR_CHECK(cbor_encode_text_stringz(&a,"hmac-secret"));
+    CBOR_CHECK(cbor_encode_text_stringz(&a,"hmac-secret-mc"));
     CBOR_CHECK(cbor_encoder_close_container(&m,&a));
     CBOR_CHECK(cbor_encode_uint(&m,3)); CBOR_CHECK(cbor_encode_byte_string(&m,aaguid,16));
     CBOR_CHECK(cbor_encode_uint(&m,4)); CBOR_CHECK(cbor_encoder_create_map(&m,&o,6));
@@ -228,6 +233,7 @@ size_t fv_fido_engine_info(bool configured,uint8_t *out,size_t capacity){
 }
 size_t fv_fido_engine_command_channel(uint32_t channel, const uint8_t *req,size_t n,uint8_t *out,size_t cap) {
     request_frame.cid = channel;
+    prf_requested = false;
     if (!out || cap < 1) return 0;
     out[0]=CTAP2_ERR_PROCESSING;
     /* Reject unusable response buffers before any persistent side effect. */
