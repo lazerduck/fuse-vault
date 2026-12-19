@@ -5,6 +5,9 @@
 #define FV_FIDO_REGION_BASE 16u
 #define FV_FIDO_DISK_BYTES (824u*1024u)
 #define FV_FIDO_JOURNAL_ENTRIES 128u
+/* Former padding between the redo journal and the two control records. */
+#define FV_ACCOUNTS_BASE (FV_FIDO_REGION_BASE + 2014u)
+#define FV_ACCOUNTS_BANK_SECTORS 16u
 /* Serialized owner. Close before vault lock, media change or credential change.
  * Open recovers committed transactions and rejects unsupported formats.
  * Uncommitted writes are discarded on close. No plaintext image is retained. */

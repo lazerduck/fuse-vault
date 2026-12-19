@@ -24,5 +24,8 @@ extern const ui_scene ui_method_scene, ui_credential_scene;
 extern const ui_scene ui_stack_scene, ui_options_scene, ui_review_scene;
 extern const ui_scene ui_erase_scene, ui_fido_init_scene, ui_fido_policy_scene;
 extern const ui_scene ui_fido_approve_scene, ui_passkeys_scene, ui_passkey_delete_scene;
+void ui_accounts_complete(fv_ui *, const fv_account_reply *);
+void ui_accounts_tick(fv_ui *, uint32_t milliseconds);
+extern const ui_scene ui_accounts_scene;
 extern const ui_scene ui_wait_scene, ui_error_scene;
 #endif

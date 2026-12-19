@@ -23,7 +23,7 @@ static const tusb_desc_device_t device={
     .idProduct=0x4022,
 #else
     /* Each product interface identifies its own class. */
-    .idProduct=FV_USB_FIDO?0x4023:0x4024,
+    .idProduct=FV_LOCAL_ACCOUNTS?0x4025:FV_USB_FIDO?0x4023:0x4024,
 #endif
     .bMaxPacketSize0=64,.idVendor=0xcafe,.bcdDevice=FV_USB_FIDO?0x0300:FV_USB_MSC?0x0200:0x0100,
     .iManufacturer=1,.iProduct=2,.iSerialNumber=3,.bNumConfigurations=1};
@@ -37,10 +37,18 @@ enum {
 #if FV_USB_FIDO
     ITF_FIDO,
 #endif
+#if FV_LOCAL_ACCOUNTS
+    ITF_KEYBOARD,
+#endif
     ITF_COUNT
 };
 enum { CONFIG_BYTES = TUD_CONFIG_DESC_LEN + FV_USB_DEBUG_CDC * TUD_CDC_DESC_LEN +
-                      FV_USB_MSC * TUD_MSC_DESC_LEN + FV_USB_FIDO * TUD_HID_INOUT_DESC_LEN };
+                      FV_USB_MSC * TUD_MSC_DESC_LEN + FV_USB_FIDO * TUD_HID_INOUT_DESC_LEN +
+                      FV_LOCAL_ACCOUNTS * TUD_HID_DESC_LEN };
+#if FV_LOCAL_ACCOUNTS
+static const uint8_t keyboard_report[] = {TUD_HID_REPORT_DESC_KEYBOARD()};
+const uint8_t *fv_keyboard_descriptor(void) { return keyboard_report; }
+#endif
 static const uint8_t configuration[]={
     TUD_CONFIG_DESCRIPTOR(1,ITF_COUNT,0,CONFIG_BYTES,0,100),
 #if FV_USB_DEBUG_CDC
@@ -51,6 +59,9 @@ static const uint8_t configuration[]={
 #endif
 #if FV_USB_FIDO
     TUD_HID_INOUT_DESCRIPTOR(ITF_FIDO,0,HID_ITF_PROTOCOL_NONE,sizeof(fv_fido_hid_report_descriptor),0x04,0x84,64,5),
+#endif
+#if FV_LOCAL_ACCOUNTS
+    TUD_HID_DESCRIPTOR(ITF_KEYBOARD,0,HID_ITF_PROTOCOL_NONE,sizeof(keyboard_report),0x85,8,5),
 #endif
 };
 _Static_assert(sizeof(configuration)==CONFIG_BYTES,"USB configuration descriptor length mismatch");

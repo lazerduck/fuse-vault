@@ -254,7 +254,26 @@ static void prepare_flash_refuses_unreadable_otp(void) {
     CHECK(m.erases==0); /* no erasure on read error */
     fv_enrollment_clear(&d);
 }
+static void account_anchor(void) {
+    media m;init_media(&m);fv_enrollment_device d=open_device(&m);
+    CHECK(!fv_enrollment_provision(&d,random_bytes,&m));
+    activate(&d);
+    fv_device_state s;CHECK(!load_state(&d,&s));
+    CHECK(!s.accounts_bank);
+    ++s.sequence;
+    s.accounts_bank=1;
+    CHECK(commit_state(&d,s.sequence-1,&s)!=0);
+    memset(s.accounts_hash,0x47,32);
+    CHECK(!commit_state(&d,s.sequence-1,&s));
+    for(unsigned i=0;i<18;i++) {
+        CHECK(!load_state(&d,&s));
+        CHECK(s.accounts_bank==1 && s.accounts_hash[0]==0x47 && s.accounts_hash[31]==0x47);
+        ++s.sequence;CHECK(!commit_state(&d,s.sequence-1,&s));
+    }
+    fv_enrollment_clear(&d);
+}
 int main(void) {
+    account_anchor();
     virgin();
     provision_creates_ready();
     reprovision_is_noop();

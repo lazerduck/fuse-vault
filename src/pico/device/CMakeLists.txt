@@ -36,6 +36,7 @@ endif()
 if(FV_USB_MSC AND (FV_DEBUG_STARTUP OR FV_DEBUG_ENROLLMENT OR FV_DEBUG_BOOT_TRACE OR (NOT FV_DEBUG_SESSION AND NOT FV_DEVICE_UI)))
   message(FATAL_ERROR "MSC requires the device UI or debug sessions, with startup, enrollment and boot trace diagnostics disabled")
 endif()
+option(FV_LOCAL_ACCOUNTS "Experimental local accounts and USB keyboard" OFF)
 option(FV_USB_FIDO "Expose FIDO2 HID alongside MSC" ON)
 if(FV_USB_FIDO)
   if(NOT FV_USB_MSC OR NOT FV_DEVICE_UI OR FV_DEBUG_SESSION)
@@ -66,6 +67,14 @@ endif()
 if(FV_DEBUG_SCREEN)
   target_sources(fuse_vault_security PRIVATE ram_debug.c)
   target_link_options(fuse_vault_security PRIVATE -Wl,--wrap=_sbrk)
+endif()
+if(FV_LOCAL_ACCOUNTS)
+  if(NOT FV_USB_FIDO OR NOT FV_TFT_DISPLAY OR FV_USB_DEBUG_CDC)
+    message(FATAL_ERROR "Local accounts require FIDO crypto, the physical UI and no development console")
+  endif()
+  add_subdirectory(../../shared/accounts accounts)
+  target_sources(fuse_vault_security PRIVATE account_keyboard.c)
+  target_link_libraries(fuse_vault_security PRIVATE fv_accounts)
 endif()
 if(FV_USB_FIDO)
   add_subdirectory(../../shared/fido fido)
@@ -101,6 +110,7 @@ target_compile_definitions(fuse_vault_security PRIVATE FV_SD_CLOCK_HZ=${FV_SD_CL
   FV_USB_IO_BYTES=${FV_USB_IO_BYTES}
   FV_USB_DEBUG_CDC=$<BOOL:${FV_USB_DEBUG_CDC}>
   FV_USB_MSC=$<BOOL:${FV_USB_MSC}>
+  FV_LOCAL_ACCOUNTS=$<BOOL:${FV_LOCAL_ACCOUNTS}>
   FV_USB_FIDO=$<BOOL:${FV_USB_FIDO}>
   FV_DEVICE_UI=$<BOOL:${FV_DEVICE_UI}>
   FV_TFT_DISPLAY=$<BOOL:${FV_TFT_DISPLAY}>

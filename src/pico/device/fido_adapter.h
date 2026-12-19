@@ -7,6 +7,9 @@
 #include "fuse_vault/passkeys.h"
 #include "fuse_vault/vault.h"
 #include "fuse_vault/access_mode.h"
+#if FV_LOCAL_ACCOUNTS
+const uint8_t *fv_keyboard_descriptor(void);
+#endif
 void fv_fido_poll(void);
 void fv_fido_disconnect(void);
 bool fv_fido_busy(void);

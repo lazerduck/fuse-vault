@@ -26,6 +26,7 @@ The software is written in C with the Pico SDK and controls and coordinates the 
 - [File storage](docs/FileStorage.md)
 - [Setup, unlock and enrollment](docs/Setup.md)
 - [FIDO2 and passkeys](docs/FIDO2.md)
+- [Experimental local passwords, HOTP and keyboard](docs/Accounts.md)
 - [The unlocked session](docs/Session.md)
 - [Randomness](docs/Randomness.md)
 - [Planned improvements](docs/Improvements.md)

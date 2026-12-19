@@ -64,14 +64,18 @@ jobs:
           /usr/bin/ctest --test-dir build-fido -j4 --no-tests=error --output-on-failure \
             --output-junit "$GITHUB_WORKSPACE/build-evidence/fido-sanitizers.xml"
 
-      - name: Build and inspect both USB profiles
+      - name: Build and inspect product, bench and local accounts USB profiles
         run: |
-          for profile in product bench; do
+          for profile in product bench accounts; do
+            accounts=OFF
             cdc=OFF
             profile_args=()
             if [[ "$profile" == bench ]]; then
               cdc=ON
               profile_args+=(--debug-cdc --debug-screen)
+            elif [[ "$profile" == accounts ]]; then
+              accounts=ON
+              profile_args+=(--accounts)
             fi
             build_dir="build-$profile"
             /usr/bin/cmake -S src/pico/device -B "$build_dir" -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -79,7 +83,7 @@ jobs:
               -DPICOTOOL_FETCH_FROM_GIT_PATH="$GITHUB_WORKSPACE/build-tools" \
               -DPICOTOOL_FORCE_FETCH_FROM_GIT=ON -DPICOTOOL_GIT_BRANCH="$PICOTOOL_REVISION" \
               -DFV_DEVICE_UI=ON -DFV_TFT_DISPLAY=ON -DFV_USB_MSC=ON -DFV_USB_FIDO=ON \
-              -DFV_USB_IO_BYTES=32768 -DFV_USB_DEBUG_CDC="$cdc" \
+              -DFV_USB_IO_BYTES=32768 -DFV_USB_DEBUG_CDC="$cdc" -DFV_LOCAL_ACCOUNTS="$accounts" \
               -DFV_DEBUG_SCREEN="$cdc" -DFV_DEBUG_BUTTONS=OFF -DFV_DEBUG_SESSION=OFF \
               -DFV_DEBUG_ENROLLMENT=OFF -DFV_DEBUG_STARTUP=OFF -DFV_DEBUG_BOOT_TRACE=OFF \
               -DFV_DEBUG_OTP_INSPECT=OFF

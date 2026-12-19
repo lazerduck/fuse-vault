@@ -155,5 +155,26 @@ int main(void){
             }
         }
     }
+    fv_ui_init(&u);
+    u.fido_enabled = true;
+    u.accounts_enabled = true;
+    fv_ui_complete(&u,(fv_ui_result){.status=2,.profile=2});
+    save(&u,"35-local-access");
+    fv_ui_complete(&u,(fv_ui_result){.status=2,.mode=FV_ACCESS_ACCOUNTS,.unlocked=true});
+    save(&u,"36-local-menu");
+    fv_ui_keypress(&u,UI_DOWN);fv_ui_keypress(&u,UI_SELECT);
+    strcpy(u.job.account.label,"GitHub");save(&u,"37-label");
+    u.accounts.page=UI_AC_LOGIN;u.accounts.alphabet=2;save(&u,"38-login");
+    u.accounts.page=UI_AC_VALUE;u.job.account.digits=6;
+    strcpy(u.job.account.value,"GEZDGNBV");save(&u,"39-seed");
+    u.accounts.page=UI_AC_CARD;u.accounts.card.count=3;
+    strcpy(u.accounts.card.label,"GitHub");strcpy(u.accounts.card.login,"alice@example.org");
+    save(&u,"40-account");
+    u.accounts.page=UI_AC_ACTIONS;save(&u,"41-action");
+    u.accounts.page=UI_AC_REVEAL;strcpy(u.accounts.card.value,"Example_123!abcABC");
+    save(&u,"42-password");
+    u.accounts.card.digits=6;strcpy(u.accounts.card.value,"755224");
+    save(&u,"43-code");u.accounts.page=UI_AC_TYPE;save(&u,"44-confirm-type");
+    fv_ui_fido_begin(&u,false,0,"PRF SIGN IN prf.example");save(&u,"45-prf");
     return 0;
 }

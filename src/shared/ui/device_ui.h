@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include "fuse_vault/access_mode.h"
 #include "credential_entry.h"
+#include "fuse_vault/account.h"
 /* Row-major RGB332: RRR GGG BB, one byte per pixel. */
 #define FV_SCREEN_WIDTH 160u
 #define FV_SCREEN_HEIGHT 80u
@@ -32,10 +33,13 @@ typedef enum {
     UI_FIDO_INIT,
     UI_FIDO_POLICY,
     UI_PASSKEY_LIST,
-    UI_PASSKEY_DELETE
+    UI_PASSKEY_DELETE,
+    UI_ACCOUNT
 } fv_ui_operation;
 typedef struct {
     fv_ui_operation op;
+    uint32_t generation;
+    fv_account_request account;
     fv_access_mode mode;
     uint8_t secret[FV_UI_SECRET_MAX], length, count;
     uint8_t current[FV_UI_SECRET_MAX], current_length;
@@ -49,6 +53,9 @@ typedef struct {
 } fv_ui_job;
 typedef struct {
     int result, status;
+    uint32_t generation;
+    /* Single-use mailbox. Never put a secret into queue storage. */
+    fv_account_reply *account;
     uint16_t profile;
     bool unlocked;
     fv_access_mode mode;
@@ -79,13 +86,28 @@ typedef enum {
     UI_PASSKEY_DELETE_CONFIRM,
     UI_DASHBOARD,
     UI_DASHBOARD_SETTING,
+    UI_ACCOUNTS,
     UI_SCREEN_COUNT
 } fv_ui_screen;
 /* A credential screen can participate in exactly one vault workflow. FIDO's
  * modal handshake is separate and is owned by the device adapter. */
 typedef enum { UI_FLOW_SETUP, UI_FLOW_UNLOCK, UI_FLOW_POLICY, UI_FLOW_CHANGE } fv_ui_flow;
+typedef enum {
+    UI_AC_MENU, UI_AC_CARD, UI_AC_ACTIONS, UI_AC_LABEL, UI_AC_LOGIN, UI_AC_VALUE,
+    UI_AC_SAVE, UI_AC_DELETE, UI_AC_REVEAL, UI_AC_TYPE, UI_AC_TYPING, UI_AC_MESSAGE
+} fv_account_page;
+typedef struct {
+    fv_account_reply card;
+    fv_account_page page;
+    unsigned alphabet;
+    bool login, uk, timed;
+    uint32_t started;
+} fv_ui_accounts;
+
 typedef struct {
     fv_ui_screen screen;
+    bool accounts_enabled;
+    fv_ui_accounts accounts;
     fv_ui_flow flow;
     /* Last worker response and the next request awaiting adapter pickup. */
     fv_ui_result device;
@@ -122,6 +144,7 @@ void fv_ui_fido_end(fv_ui *);
 void fv_ui_keypress(fv_ui *, fv_ui_key);
 void fv_ui_complete(fv_ui *, fv_ui_result);
 void fv_ui_cancel(fv_ui *);
+void fv_ui_typing_done(fv_ui *, bool success);
 void fv_ui_render(fv_ui *);
 /* Call from the UI thread; redraw waiting scenes at most every 100 ms. */
 void fv_ui_animate(fv_ui *, uint32_t milliseconds);

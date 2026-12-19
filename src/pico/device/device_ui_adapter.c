@@ -3,6 +3,9 @@
 #include "fido_adapter.h"
 #endif
 #include "device_ui_adapter.h"
+#if FV_LOCAL_ACCOUNTS
+#include "account_keyboard.h"
+#endif
 #include "session_timeout.h"
 #include "fuse_vault/pico_buttons.h"
 #if FV_TFT_DISPLAY
@@ -54,6 +57,9 @@ bool fv_device_ui_fido_available(void) {
 void fv_device_ui_init(void) {
     fv_ui_init(&ui);
     ui.fido_enabled = FV_USB_FIDO;
+#if FV_LOCAL_ACCOUNTS
+    ui.accounts_enabled = true;
+#endif
 #if FV_TFT_DISPLAY
     fv_tft_init();
     fv_tft_show_startup();
@@ -72,6 +78,12 @@ void fv_device_ui_poll(void) {
 #endif
     fv_ui_result r;
     if (queue_try_remove(&ui_responses, &r)) {
+        if (r.account && (r.generation != fv_usb_session_generation() || fv_usb_session_invalidated() ||
+                          atomic_load(&disconnected) || refresh)) {
+            fv_ui_wipe(r.account, sizeof(*r.account));
+            r.account = NULL;
+            r.result = -5;
+        }
         if (!r.unlocked)
             fv_usb_storage_clear_transport();
         fv_ui_complete(&ui, r);
@@ -117,6 +129,9 @@ void fv_device_ui_poll(void) {
     }
     fv_ui_animate(&ui, (uint32_t)(time_us_64() / 1000));
     fv_ui_countdown(&ui, fv_session_timeout_remaining());
+#if FV_LOCAL_ACCOUNTS
+    fv_account_keyboard_poll(&ui, (uint32_t)(time_us_64()/1000));
+#endif
     /* USB callbacks and UI polling run on core 0; no cross-core counters. */
     static uint64_t activity_sample;
     uint64_t activity_now = time_us_64();
@@ -143,6 +158,7 @@ void fv_device_ui_poll(void) {
         atomic_store(&fv_ui_maintenance, true);
         if (queue_try_add(&commands, &c)) {
             ui.pending = false;
+            fv_ui_wipe(&ui.job.account, sizeof(ui.job.account));
             fv_ui_wipe(ui.job.secret, sizeof(ui.job.secret));
             ui.job.length = 0;
             fv_ui_wipe(ui.job.current, 64);

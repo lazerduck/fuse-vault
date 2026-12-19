@@ -13,6 +13,9 @@ typedef struct {
     uint8_t device_id[16],volume_id[16],header_hash[32];
     uint32_t token_slot,attempts;
     bool attempt_pending;
+    /* Zero means no local account store. Banks 1 and 2 are SD snapshots
+     * selected by this authenticated, internal-flash commitment. */
+    uint8_t accounts_bank, accounts_hash[32];
     fv_auth_policy policy;
 } fv_device_state;
 typedef struct {

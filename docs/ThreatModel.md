@@ -18,6 +18,16 @@ This does not cover secrets you choose to put in ordinary files: opening the fil
 
 Internal authentication state is also protected: the accepted credential and vault header, security settings, attempt accounting, enrollment revocation and current session permissions. An attacker must not change that state to gain access.
 
+The opt-in [local accounts](Accounts.md) build adds an Accounts session.
+It exposes neither the file volume nor private FIDO operations. It requires
+local unlock and separate physical confirmation before typing a selected
+field. A host can retain every typed character, including a reusable password.
+HOTP seeds are never typed. Likewise, approved FIDO PRF results can be used
+by a host after lock. Protecting device keys does not protect these released
+outputs. The active account snapshot is anchored in internal flash to prevent
+HOTP counter reuse from SD rollback. This protection does not extend to files
+or FIDO storage.
+
 ## What the attacker can control
 
 We assume the computer's operating system, applications and USB software can all be malicious. The attacker can record traffic, issue arbitrary storage and FIDO requests, send malformed input, replay requests, overlap operations, cancel work and trigger USB resets or disconnections. They can use every operation permitted during an authorized session and retain everything the device releases to them.

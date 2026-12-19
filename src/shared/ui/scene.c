@@ -2,6 +2,7 @@
 
 /* This is the only screen registry. Related screens can share a scene handler. */
 static const ui_scene *const scenes[UI_SCREEN_COUNT] = {
+    [UI_ACCOUNTS] = &ui_accounts_scene,
     [UI_WAIT] = &ui_wait_scene,
     [UI_HOME] = &ui_home_scene,
     [UI_DASHBOARD] = &ui_dashboard_scene,

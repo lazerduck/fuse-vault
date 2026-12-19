@@ -75,6 +75,9 @@ static void render_wait(fv_ui *u) {
         case UI_FIDO_INIT:
             activity = "RESETTING FIDO";
             break;
+        case UI_ACCOUNT:
+            activity = "LOCAL ACCOUNTS";
+            break;
         case UI_PASSKEY_LIST:
             activity = "LOADING PASSKEYS";
             break;

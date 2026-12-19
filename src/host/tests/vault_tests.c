@@ -467,12 +467,12 @@ static void credential_methods(void){
 static void session_permissions(void) {
     fixture f;init(&f);create(&f,fv_auth_policy_default());
     fv_session_access access={0};
-    const fv_access_mode modes[]={FV_ACCESS_FULL,FV_ACCESS_PASSKEYS_ONLY,FV_ACCESS_FILES_READ_ONLY};
+    const fv_access_mode modes[]={FV_ACCESS_FULL,FV_ACCESS_PASSKEYS_ONLY,FV_ACCESS_FILES_READ_ONLY,FV_ACCESS_ACCOUNTS};
     unsigned commits=f.commits;
     CHECK(fv_session_unlock(&access,&f.session,&f.platform,password,sizeof(password)-1,(fv_access_mode)99)==FV_VAULT_INVALID);
     CHECK(f.commits==commits && !f.session.unlocked && !access.generation);
     uint8_t vmk[32]={0};
-    for(unsigned i=0;i<3;i++) {
+    for(unsigned i=0;i<sizeof(modes)/sizeof(modes[0]);i++) {
         CHECK(fv_session_mode(&access,&f.session)==FV_ACCESS_LOCKED);
         CHECK(fv_session_unlock(&access,&f.session,&f.platform,password,sizeof(password)-1,modes[i])==FV_VAULT_OK);
         CHECK(fv_session_mode(&access,&f.session)==modes[i]);
@@ -481,7 +481,7 @@ static void session_permissions(void) {
         /* A second unlock cannot silently replace or broaden live permissions. */
         CHECK(fv_session_unlock(&access,&f.session,&f.platform,password,sizeof(password)-1,FV_ACCESS_FULL)==FV_VAULT_DENIED);
         CHECK(access.mode==modes[i] && access.generation==generation && commits==f.commits);
-        if(modes[i]==FV_ACCESS_FILES_READ_ONLY) {
+        if(!fv_access_fido(modes[i])) {
             CHECK(fv_session_reverify_fido(&access,&f.session,password,sizeof(password)-1)==FV_VAULT_DENIED);
             CHECK(commits==f.commits && f.session.unlocked);
         } else {

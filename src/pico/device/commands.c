@@ -7,6 +7,12 @@
 #include "vault_filesystem.h"
 #endif
 #include "fuse_vault/vault.h"
+#if FV_LOCAL_ACCOUNTS
+#include "fuse_vault/accounts.h"
+/* Only one UI job may be in flight. Core 0 clears the reply on receipt. */
+static fv_account_reply account_reply;
+static fv_account_workspace account_work;
+#endif
 #include "fuse_vault/session_access.h"
 #include "usb_vault_io.h"
 #if FV_USB_MSC
@@ -367,6 +373,23 @@ void fv_device_ui_execute(const fv_ui_job *job,fv_ui_result *out) {
 #if !FV_USB_FIDO
     if(job->op==UI_UNLOCK && job->mode==FV_ACCESS_PASSKEYS_ONLY){r=FV_VAULT_DENIED;goto done;}
 #endif
+#if FV_LOCAL_ACCOUNTS
+    if(job->op==UI_ACCOUNT){
+        if(usb_mode()!=FV_ACCESS_ACCOUNTS || job->generation!=usb_access.generation){
+            r=FV_VAULT_DENIED;goto done;
+        }
+        if(!start_random()){usb_lock();r=FV_VAULT_IO;goto done;}
+        fv_accounts_execute(&usb_session,&usb_access,job->generation,&job->account,&account_reply,&account_work);
+        if(account_reply.status==FV_ACCOUNT_FAILED || account_reply.status==FV_ACCOUNT_DENIED){
+            usb_lock();r=FV_VAULT_IO;
+        }
+        goto done;
+    }
+#else
+    if(job->op==UI_ACCOUNT || (job->op==UI_UNLOCK && job->mode==FV_ACCESS_ACCOUNTS)){
+        r=FV_VAULT_DENIED;goto done;
+    }
+#endif
     if(job->op!=UI_STATUS && job->op!=UI_ERASE && job->op!=UI_LOCK && job->op!=UI_FIDO_INIT && job->op!=UI_FIDO_POLICY && job->op!=UI_PASSKEY_LIST && job->op!=UI_PASSKEY_DELETE) {
         if(!job->length || job->length>64)r=FV_VAULT_INVALID;
         if(job->profile<2 || job->profile>4)r=FV_VAULT_INVALID;
@@ -480,6 +503,17 @@ void fv_device_ui_execute(const fv_ui_job *job,fv_ui_result *out) {
     fv_random_clear(&random_source);
     if(usb_timer_poll() && !out->result && job->op!=UI_STATUS && job->op!=UI_LOCK)
         out->result=FV_VAULT_DENIED;
+#if FV_LOCAL_ACCOUNTS
+    if(job->op==UI_ACCOUNT){
+        if(!out->result && usb_mode()==FV_ACCESS_ACCOUNTS && job->generation==usb_access.generation &&
+           !fv_usb_session_invalidated())out->account=&account_reply;
+        else {
+            fv_ui_wipe(&account_reply,sizeof(account_reply));
+            if(!out->result)out->result=FV_VAULT_DENIED;
+        }
+    }
+#endif
+    out->generation=usb_access.generation;
     out->unlocked=usb_session.unlocked;
     out->mode=usb_mode();
     out->blocks=fv_access_files(usb_mode())?usb_session.config.volume.logical_blocks:0;
