@@ -17,6 +17,7 @@ typedef struct {
     uint64_t last_lba;
 } fv_fido_fixture;
 void fv_fido_fixture_init(fv_fido_fixture *,const uint16_t algorithms[4],unsigned layers);
+void fv_fido_fixture_init_seed(fv_fido_fixture *,const uint16_t algorithms[4],unsigned layers,unsigned seed);
 void fv_fido_fixture_close(fv_fido_fixture *);
 void fv_fido_fixture_unlock(fv_fido_fixture *);
 void fv_fido_fixture_change(fv_fido_fixture *);

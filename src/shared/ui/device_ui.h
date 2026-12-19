@@ -94,7 +94,8 @@ typedef enum {
 typedef enum { UI_FLOW_SETUP, UI_FLOW_UNLOCK, UI_FLOW_POLICY, UI_FLOW_CHANGE } fv_ui_flow;
 typedef enum {
     UI_AC_MENU, UI_AC_CARD, UI_AC_ACTIONS, UI_AC_LABEL, UI_AC_LOGIN, UI_AC_VALUE,
-    UI_AC_SAVE, UI_AC_DELETE, UI_AC_REVEAL, UI_AC_TYPE, UI_AC_TYPING, UI_AC_MESSAGE
+    UI_AC_SAVE, UI_AC_DELETE, UI_AC_REVEAL, UI_AC_TYPE, UI_AC_TYPING, UI_AC_MESSAGE,
+    UI_AC_TRANSFER
 } fv_account_page;
 typedef struct {
     fv_account_reply card;

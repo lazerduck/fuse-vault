@@ -108,7 +108,7 @@ fv_usb_response fv_usb_rpc(fv_usb_request request) {
         if(!atomic_load(&invalidate) && (request.op==FV_USB_STATUS || request.op==FV_USB_SYNC)){
             fv_usb_response r=cached_status;
             suppress_invalidated(&r);
-            if(request.op==FV_USB_SYNC && (!r.unlocked || !fv_access_files(r.mode)))r.result=FV_BLOCK_ERROR_NOT_READY;
+            if(request.op==FV_USB_SYNC && (!r.unlocked || !fv_usb_readable(r)))r.result=FV_BLOCK_ERROR_NOT_READY;
             return r;
         }
         if(request.op==FV_USB_LOCK){

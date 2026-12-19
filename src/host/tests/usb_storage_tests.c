@@ -7,6 +7,8 @@
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"line %d: %s\n",__LINE__,#x);exit(1);}}while(0)
 static bool unlocked,queued,finished,invalidated,defer_invalidation;
 static fv_access_mode mode=FV_ACCESS_FULL;
+static uint32_t medium;
+static bool temporary_writable;
 static uint32_t generation=1,published_generation=1,writes,reads;
 static int failure;
 static uint8_t key,asc;
@@ -20,7 +22,8 @@ fv_usb_response fv_usb_rpc(fv_usb_request r){
     if(r.op==FV_USB_LOCK){unlocked=false;fv_usb_publish_generation(++generation);}
     CHECK(!queued); /* Status checks must not serialize each pipelined receive. */
     return (fv_usb_response){.result=(unlocked || r.op==FV_USB_LOCK)?0:FV_BLOCK_ERROR_NOT_READY,.unlocked=unlocked,
-        .blocks=unlocked && fv_access_files(mode)?sizeof(disk)/512:0,.generation=generation,.mode=mode};
+        .blocks=unlocked && (medium || fv_access_files(mode))?sizeof(disk)/512:0,.generation=generation,.mode=mode,
+        .medium=medium,.temporary_writable=temporary_writable};
 }
 bool fv_usb_async_submit(fv_usb_request r){
     CHECK(!queued && !finished);CHECK(!((uintptr_t)r.data&3));
@@ -29,14 +32,17 @@ bool fv_usb_async_submit(fv_usb_request r){
 }
 static void finish(void){
     CHECK(queued);queued=false;finished=true;
-    int result=unlocked && fv_access_files(mode) && request.generation==generation?failure:FV_BLOCK_ERROR_NOT_READY;
-    if(!result && request.op==FV_USB_WRITE && !fv_access_writable(mode))result=FV_BLOCK_ERROR_READ_ONLY;
+    bool ram=medium && mode==FV_ACCESS_ACCOUNTS;
+    int result=unlocked && (ram || fv_access_files(mode)) && request.medium==medium &&
+        request.generation==generation?failure:FV_BLOCK_ERROR_NOT_READY;
+    if(!result && request.op==FV_USB_WRITE && !(ram?temporary_writable:fv_access_writable(mode)))result=FV_BLOCK_ERROR_READ_ONLY;
     if(!result){
         CHECK((uint64_t)(request.lba+request.count)*512<=sizeof(disk));
         if(request.op==FV_USB_WRITE){memcpy(disk+request.lba*512,request.data,request.count*512);++writes;}
         else{memcpy(request.data,disk+request.lba*512,request.count*512);++reads;}
     }else memset(request.data,0xee,request.count*512);
-    response=(fv_usb_response){.result=result,.unlocked=unlocked,.mode=mode,.generation=generation};
+    response=(fv_usb_response){.result=result,.unlocked=unlocked,.mode=mode,.generation=generation,
+        .medium=medium,.temporary_writable=temporary_writable};
 }
 bool fv_usb_async_take(fv_usb_response *r){if(!finished)return false;*r=response;finished=false;return true;}
 void fv_usb_async_wait(void){if(queued)finish();}
@@ -159,6 +165,27 @@ int main(void){
     CHECK(tud_msc_write10_cb(0,0,0,data,sizeof(data))==sizeof(data));fv_usb_storage_clear_transport();
     CHECK(!queued && !finished && zero(request.data,FV_USB_IO_BYTES));CHECK(tud_msc_write10_cb(0,sectors,0,data,sizeof(data))<0);
     uint8_t command[16]={0x35};CHECK(tud_msc_scsi_cb(0,command,NULL,0)==0);
+    mode=FV_ACCESS_ACCOUNTS;fv_usb_publish_generation(++generation);
+    CHECK(!tud_msc_test_unit_ready_cb(0) && asc==0x3a);
+    CHECK(!fv_usb_storage_begin(0,false,0,512,512));
+    medium=21;temporary_writable=true;
+    CHECK(!tud_msc_test_unit_ready_cb(0) && asc==0x28);
+    CHECK(tud_msc_test_unit_ready_cb(0) && tud_msc_is_writable_cb(0));
+    CHECK(fv_usb_storage_begin(0,true,0,512,512));
+    CHECK(tud_msc_write10_cb(0,0,0,data,512)==0 && request.medium==medium);
+    finish();CHECK(tud_msc_write10_cb(0,0,0,data,512)==512);
+    CHECK(fv_usb_storage_begin(0,false,0,512,512));
+    CHECK(tud_msc_read10_cb(0,0,0,data,512)==0);finish();++response.medium;
+    CHECK(tud_msc_read10_cb(0,0,0,data,512)<0 && zero(data,512));
+    medium=22;temporary_writable=false;
+    CHECK(!tud_msc_test_unit_ready_cb(0) && asc==0x28);
+    CHECK(tud_msc_test_unit_ready_cb(0) && !tud_msc_is_writable_cb(0));
+    CHECK(!fv_usb_storage_begin(0,true,0,512,512) && asc==0x27);
+    CHECK(fv_usb_storage_begin(0,false,0,512,512));
+    CHECK(tud_msc_read10_cb(0,0,0,data,512)==0 && request.medium==22);
+    finish();CHECK(tud_msc_read10_cb(0,0,0,data,512)==512);
+    mode=FV_ACCESS_FULL;CHECK(!fv_usb_storage_begin(0,false,0,512,512));
+    medium=0;
     CHECK(tud_msc_start_stop_cb(0,0,false,true));CHECK(!unlocked);
     puts("USB pipelining, completion, error and buffer ownership checks passed");return 0;
 }

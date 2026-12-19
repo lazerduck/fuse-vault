@@ -28,6 +28,16 @@ outputs. The active account snapshot is anchored in internal flash to prevent
 HOTP counter reuse from SD rollback. This protection does not extend to files
 or FIDO storage.
 
+During [password transfer](Accounts.md#transfer-passwords-between-vaults),
+the computer can read and replace a temporary RAM disk. The receiver's public
+key and the encrypted file are visible. A receiver with its private key can
+read every password sent to it. The owner must compare both hardware displays
+twice, first to authenticate the intended receiver and then to identify the
+exact file from the sender. Skipping either comparison can disclose passwords
+to a substituted receiver or allow an attacker to add accounts. A previously
+saved file can restore deleted passwords if explicitly approved again.
+Transfer does not copy FIDO keys, HOTP seeds, VMKs or unlock credentials.
+
 ## What the attacker can control
 
 We assume the computer's operating system, applications and USB software can all be malicious. The attacker can record traffic, issue arbitrary storage and FIDO requests, send malformed input, replay requests, overlap operations, cancel work and trigger USB resets or disconnections. They can use every operation permitted during an authorized session and retain everything the device releases to them.
@@ -40,6 +50,7 @@ The USB file volume does not expose raw vault headers, the private FIDO area or 
 
 - **Unlock happens on the device.** Host requests cannot submit or capture the local unlock credential, impersonate physical approval, or grant themselves an unlocked session. Credential and security-policy changes require the authorized local flow.
 - **The selected mode limits access.** Full access permits file reads/writes and FIDO; Passkeys only permits FIDO; Read-only files permits file reads without writes or FIDO. Selecting a mode does not authorize it. Host requests cannot broaden permissions.
+- **Local accounts** permits on-device account management and confirmed typing. A separate transfer screen can expose a temporary drive. USB access to that drive cannot renew the session or reach the file volume.
 - **Passkey operations require approval.** Registration and sign-in require physical approval, as well as the applicable verification policy. Previous button presses, stale requests and cancellation must not approve a later operation.
 - **A session ends completely.** Locking, disconnecting, restarting or another session-invalidation event must revoke its permissions and temporary authorization. Pending work, cached verification, protocol tokens and unsent responses must not carry access into a later session. Working secrets and sensitive buffers must be cleared when no longer needed.
 - **A later session requires fresh authorization.** Captured traffic, signatures, protocol tokens, encrypted storage and files copied during an earlier session must not unlock the device or authorize new passkey use.

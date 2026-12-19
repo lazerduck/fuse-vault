@@ -8,8 +8,23 @@
 #endif
 /* Only the worker owns the vault. One worker batch overlaps the USB buffer. */
 typedef enum {FV_USB_NONE, FV_USB_STATUS, FV_USB_READ, FV_USB_WRITE, FV_USB_LOCK, FV_USB_SYNC} fv_usb_op;
-typedef struct {fv_usb_op op; uint32_t lba,count,generation; uint8_t *data;} fv_usb_request;
-typedef struct {int result; uint32_t blocks,generation; bool unlocked; fv_access_mode mode;} fv_usb_response;
+/* A nonzero medium selects only the temporary backup RAM disk. Authorization
+ * to access the encrypted file vault is unchanged throughout a transfer. */
+typedef struct {fv_usb_op op; uint32_t lba,count,generation; uint8_t *data; uint32_t medium;} fv_usb_request;
+typedef struct {
+    int result;
+    uint32_t blocks,generation;
+    bool unlocked;
+    fv_access_mode mode;
+    uint32_t medium;
+    bool temporary_writable;
+} fv_usb_response;
+static inline bool fv_usb_readable(fv_usb_response r) {
+    return r.medium ? r.mode==FV_ACCESS_ACCOUNTS : fv_access_files(r.mode);
+}
+static inline bool fv_usb_writable(fv_usb_response r) {
+    return r.medium ? r.mode==FV_ACCESS_ACCOUNTS && r.temporary_writable : fv_access_writable(r.mode);
+}
 fv_usb_response fv_usb_rpc(fv_usb_request request);
 bool fv_usb_async_submit(fv_usb_request request);
 bool fv_usb_async_take(fv_usb_response *response);

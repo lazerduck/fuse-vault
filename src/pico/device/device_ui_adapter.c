@@ -165,7 +165,7 @@ void fv_device_ui_poll(void) {
         fv_command c = {0};
         mailbox = ui.job;
         c.ui = &mailbox;
-        if (ui.job.op != UI_STATUS)
+        if (ui.job.op != UI_STATUS || ui.device.mode == FV_ACCESS_ACCOUNTS)
             fv_usb_storage_clear_transport();
         atomic_store(&fv_ui_maintenance, true);
         if (queue_try_add(&commands, &c)) {

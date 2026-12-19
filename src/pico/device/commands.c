@@ -12,6 +12,7 @@
 /* Only one UI job may be in flight. Core 0 clears the reply on receipt. */
 static fv_account_reply account_reply;
 static fv_account_workspace account_work;
+static fv_backup backup;
 #endif
 #include "fuse_vault/session_access.h"
 #include "usb_vault_io.h"
@@ -290,6 +291,9 @@ static void usb_lock(void) {
     /* Revoke queued/completed transport work before clearing worker secrets. */
     fv_usb_publish_generation(usb_access.generation+1);
     fv_session_timeout_stop();
+#if FV_LOCAL_ACCOUNTS
+    fv_backup_close(&backup);
+#endif
 #if FV_USB_FIDO
     fv_fido_close();
 #endif
@@ -316,6 +320,15 @@ void fv_usb_storage_execute(const fv_usb_request *request,fv_usb_response *respo
     case FV_USB_LOCK:usb_lock();break;
     case FV_USB_READ:
     case FV_USB_WRITE:
+#if FV_LOCAL_ACCOUNTS
+        if(usb_mode()==FV_ACCESS_ACCOUNTS){
+            /* Never access the SD file volume or renew the idle timer here. */
+            result=request->count>FV_USB_IO_BYTES/512 ? FV_BLOCK_ERROR_INVALID_ARGUMENT :
+                fv_backup_io(&backup,&usb_access,request->generation,request->medium,
+                             request->op==FV_USB_WRITE,request->lba,request->count,request->data);
+            break;
+        }
+#endif
         result=fv_usb_vault_io(&usb_session,request,usb_mode(),usb_access.generation);
         /* Stop serving the medium on authentication or physical I/O failure. */
         if(result!=FV_BLOCK_OK && result!=FV_BLOCK_ERROR_OUT_OF_RANGE &&
@@ -334,6 +347,13 @@ void fv_usb_storage_execute(const fv_usb_request *request,fv_usb_response *respo
         break;
     case FV_USB_SYNC:
         /* No buffered writes: each fv_vault_write has already synced. */
+#if FV_LOCAL_ACCOUNTS
+        if(usb_mode()==FV_ACCESS_ACCOUNTS){
+            bool writable;
+            if(!fv_backup_medium(&backup,&usb_access,&writable))result=FV_BLOCK_ERROR_NOT_READY;
+            break;
+        }
+#endif
         if(!fv_access_files(usb_mode()))result=FV_BLOCK_ERROR_NOT_READY;
         break;
     case FV_USB_STATUS:break;
@@ -342,6 +362,12 @@ void fv_usb_storage_execute(const fv_usb_request *request,fv_usb_response *respo
     *response=(fv_usb_response){.result=result,.generation=usb_access.generation,.mode=usb_mode(),
         .unlocked=usb_session.unlocked,
         .blocks=fv_access_files(usb_mode())?(uint32_t)usb_session.config.volume.logical_blocks:0};
+#if FV_LOCAL_ACCOUNTS
+    if(response->mode==FV_ACCESS_ACCOUNTS){
+        response->medium=fv_backup_medium(&backup,&usb_access,&response->temporary_writable);
+        if(response->medium)response->blocks=FV_BACKUP_SECTORS;
+    }
+#endif
 }
 #if FV_DEVICE_UI
 static int initialize_new_vault(fv_vault *vault,void *context){
@@ -374,12 +400,14 @@ void fv_device_ui_execute(const fv_ui_job *job,fv_ui_result *out) {
     if(job->op==UI_UNLOCK && job->mode==FV_ACCESS_PASSKEYS_ONLY){r=FV_VAULT_DENIED;goto done;}
 #endif
 #if FV_LOCAL_ACCOUNTS
+    if(job->op==UI_STATUS && backup.phase!=FV_BACKUP_CLOSED)fv_backup_close(&backup);
     if(job->op==UI_ACCOUNT){
         if(usb_mode()!=FV_ACCESS_ACCOUNTS || job->generation!=usb_access.generation){
             r=FV_VAULT_DENIED;goto done;
         }
         if(!start_random()){usb_lock();r=FV_VAULT_IO;goto done;}
-        fv_accounts_execute(&usb_session,&usb_access,job->generation,&job->account,&account_reply,&account_work);
+        fv_accounts_execute(&usb_session,&usb_access,job->generation,&job->account,
+                            &account_reply,&account_work,&backup);
         if(account_reply.status==FV_ACCOUNT_FAILED || account_reply.status==FV_ACCOUNT_DENIED){
             usb_lock();r=FV_VAULT_IO;
         }
@@ -509,6 +537,7 @@ void fv_device_ui_execute(const fv_ui_job *job,fv_ui_result *out) {
            !fv_usb_session_invalidated())out->account=&account_reply;
         else {
             fv_ui_wipe(&account_reply,sizeof(account_reply));
+            if(backup.phase!=FV_BACKUP_CLOSED)fv_backup_close(&backup);
             if(!out->result)out->result=FV_VAULT_DENIED;
         }
     }

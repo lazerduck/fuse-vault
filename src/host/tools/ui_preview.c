@@ -175,6 +175,17 @@ int main(void){
     save(&u,"42-password");
     u.accounts.card.digits=6;strcpy(u.accounts.card.value,"755224");
     save(&u,"43-code");u.accounts.page=UI_AC_TYPE;save(&u,"44-confirm-type");
+    u.accounts = (fv_ui_accounts){0};
+    u.cursor=6;save(&u,"46-transfer-menu");u.cursor=0;
+    u.accounts.page=UI_AC_TRANSFER;
+    for(unsigned i=0;i<32;++i)u.accounts.card.revision[i]=(uint8_t)(0x43+i*37);
+    u.accounts.card.phase=FV_BACKUP_WAIT_FILE;save(&u,"47-receiver");
+    u.accounts.card.phase=FV_BACKUP_WAIT_PAIR;save(&u,"48-sender");
+    u.accounts.card.phase=FV_BACKUP_VERIFY_PAIR;save(&u,"49-compare-receiver");
+    for(unsigned i=0;i<32;++i)u.accounts.card.revision[i]=(uint8_t)(0x21+i*13);
+    u.accounts.card.phase=FV_BACKUP_READY;save(&u,"50-backup");
+    u.accounts.card.phase=FV_BACKUP_VERIFY_FILE;save(&u,"51-compare-backup");
+    u.accounts.card.phase=FV_BACKUP_IMPORTED;u.accounts.card.count=3;save(&u,"52-received");
     fv_ui_fido_begin(&u,false,0,"PRF SIGN IN prf.example");save(&u,"45-prf");
     return 0;
 }

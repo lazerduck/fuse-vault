@@ -52,6 +52,81 @@ only measures bus intervals. The mass-storage and HID interfaces provide no
 reliable automatic UTC source. Filesystem timestamps are host-controlled.
 This build deliberately does not offer TOTP.
 
+## Transfer passwords between vaults
+
+Use two independently enrolled devices running the accounts build. Both
+must be available for the screen comparisons. The source retains its
+passwords. The recipient becomes a second copy, so protect it accordingly.
+Use disposable credentials while testing.
+
+1. Unlock **Local accounts** on both devices. On the destination select
+   **Receive passwords**. On the source select **Send passwords**.
+   The two temporary USB drives are called `FV RECEIVE` and `FV SEND`.
+2. Copy `PAIR.FV` from `FV RECEIVE` to `FV SEND`. Wait for the copy to
+   finish and flush pending writes. Press **Check** on the source.
+3. Compare **every group of the receiver code** on the two physical screens.
+   If any character differs, press Back on both devices. Never use a code
+   supplied by the computer. Approving the wrong receiver gives the holder
+   of that key all your passwords. When both codes match, choose **Match /
+   seal passwords** on the source. Cancel is selected by default.
+4. A read-only `FV BACKUP` drive replaces `FV SEND`. Copy `BACKUP.FV` from
+   it to `FV RECEIVE`. Wait for the write to finish and press **Check** on
+   the destination. Compare **every group of the backup code** against
+   the source screen. Only if they match, choose **Match / add passwords**.
+5. Verify the count and browse the destination. Back on the source closes
+   the drive. Lock both devices. Test a disposable account from the second
+   vault before relying on a copy.
+
+Keep the original 8.3 filenames at the drive root. If the file is still
+being flushed, finish the copy and retry Check. Use the device buttons to
+close a drive. Eject, disconnect, suspend and lock interrupt the transfer.
+The transfer screen locks after two minutes without a button press or at
+the vault idle timeout, whichever comes first. USB traffic cannot keep it
+open. Operating systems may cache writes or add extra hidden files. These
+64 KiB FAT12 drives still need testing on real hosts.
+
+All passwords, labels and logins move together. Exact duplicates are skipped.
+A different password for the same label and login, insufficient space, or
+an invalid file stops the entire import. An old approved backup can re-add a
+deleted password. Keep a trusted copy of the **backup code** separately if
+you archive the file. Anyone with the pairing file can create a new encrypted
+file for that receiver. Its encryption alone does not establish who sent it.
+
+Only the receiving enrollment can open a saved file. Changing that vault's
+unlock credential keeps the key. Losing its enrollment, VMK or necessary
+media can make archived copies useless. This is a way to prepare a second
+device in advance. It cannot recover a lost vault from scratch.
+
+**Excluded** are HOTP seeds and counters, file contents, unlock credentials,
+passkeys and PRF secrets. Cloning an HOTP seed can cause counter reuse.
+Existing passkeys are device-bound and [WebAuthn fixes backup eligibility at
+registration](https://www.w3.org/TR/webauthn-3/#sctn-credential-backup).
+Register a second passkey with each service and make separate recovery
+arrangements for any data protected with PRF outputs.
+
+## Transfer format
+
+`PAIR.FV` contains `FVPAIR01` and the receiver's 32-byte X25519 public key.
+The private key is derived with HKDF-SHA256 from the VMK, volume ID salt
+and the purpose string `Fuse Vault/backup recipient/v1`. The public key is
+stable for that enrollment and allows transfers to it to be linked.
+
+`BACKUP.FV` is always 5,209 bytes. Its authenticated header contains
+`FVBACK01` and the intended receiver key. The next 32 bytes are the
+encapsulation, followed by 5,121 ciphertext bytes and a 16-byte tag. Each
+export uses fresh randomness and [RFC 9180](https://www.rfc-editor.org/rfc/rfc9180)
+base mode with X25519, HKDF-SHA256, ChaCha20-Poly1305 and info
+`Fuse Vault/password backup/v1`. The plaintext contains one count byte
+and 32 fixed 160-byte password records with unused bytes zeroed. The
+temporary drive never contains a plaintext catalog written by the firmware.
+
+The device withdraws input media before approval. Each display shows the
+first 128 bits of SHA-256 of the respective complete file. Approval is bound
+to the full digest, session generation and catalog revision. The suite uses
+the [RFC test vector](https://www.rfc-editor.org/rfc/rfc9180.html#appendix-A.2.1)
+and mounts the firmware's FAT12 output with FatFs. Hardware validation and
+independent review are outstanding.
+
 ## Persistence and limits
 
 SD sectors 2030–2061 were unused padding between the FIDO redo journal and

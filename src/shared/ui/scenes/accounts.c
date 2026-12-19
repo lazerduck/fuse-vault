@@ -30,6 +30,17 @@ static void generate(fv_ui *u) { add(u, FV_ACCOUNT_GENERATE, 0); }
 static void manual(fv_ui *u) { add(u, FV_ACCOUNT_ADD_PASSWORD, 0); }
 static void six(fv_ui *u) { add(u, FV_ACCOUNT_ADD_HOTP, 6); }
 static void eight(fv_ui *u) { add(u, FV_ACCOUNT_ADD_HOTP, 8); }
+static void transfer(fv_ui *u, fv_account_action action) {
+    u->job.account.action = action;
+    memcpy(u->job.account.revision, u->accounts.card.revision, 32);
+    submit(u);
+}
+static void send_passwords(fv_ui *u) { transfer(u, FV_BACKUP_SEND); }
+static void receive_passwords(fv_ui *u) { transfer(u, FV_BACKUP_RECEIVE); }
+static void cancel_transfer(fv_ui *u) { transfer(u, FV_BACKUP_CANCEL); }
+static void approve_transfer(fv_ui *u) {
+    transfer(u, u->accounts.card.phase == FV_BACKUP_VERIFY_PAIR ? FV_BACKUP_SEAL : FV_BACKUP_IMPORT);
+}
 
 static const ui_menu_item items[] = {
     {"BROWSE ACCOUNTS", browse},
@@ -37,6 +48,8 @@ static const ui_menu_item items[] = {
     {"SAVE PASSWORD", manual},
     {"ADD HOTP / 6 DIGITS", six},
     {"ADD HOTP / 8 DIGITS", eight},
+    {"SEND PASSWORDS", send_passwords},
+    {"RECEIVE PASSWORDS", receive_passwords},
 };
 static const ui_menu main_menu = {items, sizeof(items)/sizeof(items[0]), 15, 10, 10, 1, 5};
 
@@ -56,7 +69,9 @@ static void type(fv_ui *u) { page(u, UI_AC_TYPING); }
 
 void ui_accounts_complete(fv_ui *u, const fv_account_reply *reply) {
     u->accounts.card = *reply;
-    if (reply->status != FV_ACCOUNT_OK) page(u, UI_AC_MESSAGE);
+    if (reply->phase == FV_BACKUP_CANCELLED) menu(u);
+    else if (reply->phase != FV_BACKUP_CLOSED) page(u, UI_AC_TRANSFER);
+    else if (reply->status != FV_ACCOUNT_OK) page(u, UI_AC_MESSAGE);
     else if (reply->value[0]) page(u, UI_AC_REVEAL);
     else card(u);
 }
@@ -74,12 +89,14 @@ void fv_ui_typing_done(fv_ui *u, bool success) {
 void ui_accounts_tick(fv_ui *u, uint32_t now) {
     fv_ui_accounts *a = &u->accounts;
     bool entering = a->page == UI_AC_VALUE || a->page == UI_AC_SAVE;
-    if (!entering && a->page != UI_AC_REVEAL && a->page != UI_AC_TYPE && a->page != UI_AC_TYPING) return;
+    bool transferring = a->page == UI_AC_TRANSFER;
+    if (!entering && !transferring && a->page != UI_AC_REVEAL && a->page != UI_AC_TYPE && a->page != UI_AC_TYPING) return;
     if (!a->timed) {
         a->started = now;
         a->timed = true;
-    } else if ((uint32_t)(now - a->started) >= 20000) {
-        if (entering) menu(u);
+    } else if ((uint32_t)(now - a->started) >= (transferring ? 120000u : 20000u)) {
+        if (transferring) ui_submit(u, UI_LOCK);
+        else if (entering) menu(u);
         else card(u);
         fv_ui_render(u);
     }
@@ -176,7 +193,7 @@ static void account_key(fv_ui *u, fv_ui_key key) {
         ui_submit(u, UI_LOCK);
         return;
     }
-    if (u->accounts.page == UI_AC_VALUE || u->accounts.page == UI_AC_SAVE)
+    if (u->accounts.page == UI_AC_VALUE || u->accounts.page == UI_AC_SAVE || u->accounts.page == UI_AC_TRANSFER)
         u->accounts.timed = false;
     fv_account_reply *r = &u->accounts.card;
     switch (u->accounts.page) {
@@ -213,6 +230,13 @@ static void account_key(fv_ui *u, fv_ui_key key) {
         if (key == UI_BACK) card(u);
         break;
     case UI_AC_MESSAGE: menu(u); break;
+    case UI_AC_TRANSFER:
+        if (r->phase == FV_BACKUP_IMPORTED) menu(u);
+        else if (r->phase == FV_BACKUP_VERIFY_PAIR || r->phase == FV_BACKUP_VERIFY_FILE)
+            ui_confirmation_key(u, key, approve_transfer, cancel_transfer);
+        else if (key == UI_BACK) cancel_transfer(u);
+        else if (key == UI_SELECT && r->phase != FV_BACKUP_READY) transfer(u, FV_BACKUP_CHECK);
+        break;
     }
 }
 
@@ -262,13 +286,79 @@ static void lines(fv_ui *u, unsigned y, const char *text) {
     }
 }
 
+/* Show 128 bits in two groups of four words. The worker checks the full
+ * digest on approval. No digest on a host screen is a trusted reference. */
+static void fingerprint(fv_ui *u, const uint8_t digest[32]) {
+    static const char hex[] = "0123456789ABCDEF";
+    for (unsigned row = 0; row < 2; ++row) {
+        char line[20];
+        unsigned j = 0;
+        for (unsigned i = 0; i < 8; ++i) {
+            uint8_t b = digest[row*8+i];
+            if (i && !(i%2)) line[j++] = ' ';
+            line[j++] = hex[b>>4];
+            line[j++] = hex[b&15];
+        }
+        line[j] = 0;
+        ui_draw_text_at(u, 23, 26 + row*10, line, 1, UI_COLOUR_ACCENT);
+    }
+}
+
+static void render_transfer(fv_ui *u, const fv_account_reply *r) {
+    bool waiting = r->status == FV_ACCOUNT_WAITING;
+    bool pair = r->phase == FV_BACKUP_VERIFY_PAIR;
+    char result[26];
+    switch (r->phase) {
+    case FV_BACKUP_WAIT_PAIR:
+        ui_draw_header(u, "SEND ALL PASSWORDS", NULL);
+        ui_draw_text_at(u, 5, 18, "ON RECEIVING VAULT PICK", 1, UI_COLOUR_TEXT);
+        ui_draw_text_at(u, 5, 29, "RECEIVE PASSWORDS", 1, UI_COLOUR_ACCENT);
+        ui_draw_text_at(u, 5, 43, "COPY ITS PAIR.FV TO", 1, UI_COLOUR_TEXT);
+        ui_draw_text_at(u, 5, 54, waiting ? "CHECK FILE / TRY AGAIN" : "FV SEND THEN PRESS CHECK",
+                        1, waiting ? UI_COLOUR_WARNING : UI_COLOUR_TEXT);
+        ui_draw_footer(u, "\005 CANCEL", "\006 CHECK");
+        break;
+    case FV_BACKUP_WAIT_FILE:
+        ui_draw_header(u, "RECEIVER CODE", NULL);
+        ui_draw_text_at(u, 5, 16, "1 SEND PAIR.FV TO SENDER", 1, UI_COLOUR_TEXT);
+        fingerprint(u, r->revision);
+        ui_draw_text_at(u, 5, 48, "2 ADD BACKUP.FV HERE", 1, UI_COLOUR_TEXT);
+        ui_draw_text_at(u, 5, 58, waiting ? "CHECK FILE / TRY AGAIN" : "THEN PRESS CHECK", 1,
+                        waiting ? UI_COLOUR_WARNING : UI_COLOUR_MUTED);
+        ui_draw_footer(u, "\005 CANCEL", "\006 CHECK");
+        break;
+    case FV_BACKUP_VERIFY_PAIR: case FV_BACKUP_VERIFY_FILE:
+        ui_draw_header(u, pair ? "MATCH RECEIVER CODE?" : "MATCH BACKUP CODE?", NULL);
+        ui_draw_text_at(u, 5, 16, "COMPARE BOTH SCREENS", 1, UI_COLOUR_WARNING);
+        fingerprint(u, r->revision);
+        ui_draw_confirm_choices(u, pair ? "MATCH / SEAL PASSWORDS" : "MATCH / ADD PASSWORDS");
+        break;
+    case FV_BACKUP_READY:
+        ui_draw_header(u, "BACKUP CODE", NULL);
+        ui_draw_text_at(u, 5, 16, "COPY BACKUP.FV TO TARGET", 1, UI_COLOUR_TEXT);
+        fingerprint(u, r->revision);
+        ui_draw_text_at(u, 5, 53, "CHECK CODE ON RECEIVER", 1, UI_COLOUR_WARNING);
+        ui_draw_footer(u, "\005 DONE", NULL);
+        break;
+    case FV_BACKUP_IMPORTED:
+        ui_draw_header(u, "IMPORT COMPLETE", NULL);
+        snprintf(result, sizeof(result), "PASSWORDS ADDED %u", r->count);
+        ui_draw_text_at(u, 5, 25, r->count ? result : "ALL ALREADY PRESENT", 1, UI_COLOUR_TEXT);
+        ui_draw_text_at(u, 5, 40, "NO ACCOUNTS REPLACED", 1, UI_COLOUR_ACCENT);
+        ui_draw_footer(u, "\005 MENU", NULL);
+        break;
+    default: break;
+    }
+}
+
 static void render(fv_ui *u) {
     const fv_account_reply *r = &u->accounts.card;
     const fv_account_request *q = &u->job.account;
     char counter[16];
     switch (u->accounts.page) {
     case UI_AC_MENU:
-        ui_draw_header(u, "LOCAL ACCOUNTS", "NO FILES");
+        snprintf(counter, sizeof(counter), "%u/%u", (u->cursor % main_menu.count) + 1, main_menu.count);
+        ui_draw_header(u, "LOCAL ACCOUNTS", counter);
         ui_menu_render(u, &main_menu);
         ui_draw_footer(u, "\005 LOCK", "\006 SELECT");
         break;
@@ -324,10 +414,14 @@ static void render(fv_ui *u) {
         ui_draw_header(u, "LOCAL ACCOUNTS", NULL);
         ui_draw_text_at(u, 4, 25, r->status == FV_ACCOUNT_FULL ? "ACCOUNT STORE FULL" :
                         r->status == FV_ACCOUNT_DUPLICATE ? "DUPLICATE ACCOUNT" :
+                        r->status == FV_ACCOUNT_NO_PASSWORDS ? "NO SAVED PASSWORDS" :
+                        r->status == FV_ACCOUNT_CONFLICT ? "CONFLICT / NONE ADDED" :
+                        r->status == FV_ACCOUNT_BAD_BACKUP ? "WRONG DEVICE OR FILE" :
                         r->status == FV_ACCOUNT_INVALID ? "CHECK ENTRY / BASE32" : "ACTION STOPPED",
                         1, UI_COLOUR_WARNING);
         ui_draw_footer(u, "\005 MENU", NULL);
         break;
+    case UI_AC_TRANSFER: render_transfer(u, r); break;
     }
 }
 

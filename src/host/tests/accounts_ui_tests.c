@@ -7,6 +7,8 @@
 
 static fv_ui ui;
 static fv_fido_fixture fixture;
+static fv_backup backup;
+static fv_account_workspace work;
 static fv_session_access access = {FV_ACCESS_ACCOUNTS,42};
 static bool busy, invalid;
 static unsigned presses, releases;
@@ -31,13 +33,12 @@ bool tud_hid_n_keyboard_report(uint8_t instance, uint8_t report, uint8_t modifie
 static void key(fv_ui_key k) { fv_ui_keypress(&ui,k); }
 static void accept(void) { key(UI_DOWN); key(UI_SELECT); }
 static void complete(fv_ui_operation op) {
-    static fv_account_workspace work;
     fv_account_reply reply = {0};
     assert(ui.pending && ui.job.op == op);
     if (op == UI_ACCOUNT) {
         assert(ui.job.generation == access.generation);
-        fv_accounts_execute(&fixture.vault,&access,ui.job.generation,&ui.job.account,&reply,&work);
-        assert(reply.status == FV_ACCOUNT_OK);
+        fv_accounts_execute(&fixture.vault,&access,ui.job.generation,&ui.job.account,&reply,&work,&backup);
+        assert(reply.status == FV_ACCOUNT_OK || reply.status == FV_ACCOUNT_WAITING);
     }
     fv_ui_complete(&ui,(fv_ui_result){.unlocked=true,.mode=access.mode,.generation=access.generation,
                    .status=2,.account=op==UI_ACCOUNT ? &reply : NULL});
@@ -50,6 +51,44 @@ static void done_from_first(void) {
 static void reveal(void) {
     key(UI_SELECT);key(UI_SELECT);complete(UI_ACCOUNT);
     assert(ui.accounts.page == UI_AC_REVEAL);
+}
+static void test_transfer(void) {
+    /* The other device is a separate, independently enrolled worker. */
+    static fv_fido_fixture peer;
+    static fv_backup remote;
+    fv_account_reply result;
+    fv_fido_fixture_init_seed(&peer, (uint16_t[4]){1}, 1, 88);
+    fv_accounts_execute(&peer.vault,&access,access.generation,
+        &(fv_account_request){.action=FV_BACKUP_RECEIVE},&result,&work,&remote);
+    assert(result.status==FV_ACCOUNT_OK);
+    key(UI_BACK);
+    for (unsigned attempt=0; attempt<2; ++attempt) {
+        key(UI_UP);key(UI_UP);key(UI_SELECT);complete(UI_ACCOUNT);
+        assert(ui.accounts.page==UI_AC_TRANSFER && ui.accounts.card.phase==FV_BACKUP_WAIT_PAIR);
+        key(UI_SELECT);complete(UI_ACCOUNT);
+        assert(ui.accounts.card.status==FV_ACCOUNT_WAITING);
+        memcpy(backup.disk,remote.disk,sizeof(backup.disk));
+        key(UI_SELECT);complete(UI_ACCOUNT);
+        assert(ui.accounts.card.phase==FV_BACKUP_VERIFY_PAIR && !ui.cursor);
+        assert(!memcmp(ui.accounts.card.revision,result.revision,32));
+        if (!attempt) key(UI_SELECT); /* Default Cancel must withdraw media. */
+        else {
+            accept();assert(ui.job.account.action==FV_BACKUP_SEAL);
+            complete(UI_ACCOUNT);
+            assert(ui.accounts.card.phase==FV_BACKUP_READY);
+            key(UI_BACK);
+        }
+        assert(ui.job.account.action==FV_BACKUP_CANCEL);
+        complete(UI_ACCOUNT);assert(ui.accounts.page==UI_AC_MENU && !backup.serial);
+    }
+    key(UI_UP);key(UI_SELECT);complete(UI_ACCOUNT);
+    assert(ui.accounts.card.phase==FV_BACKUP_WAIT_FILE);
+    key(UI_BACK);complete(UI_ACCOUNT);
+    assert(ui.accounts.page==UI_AC_MENU && !backup.serial);
+    key(UI_SELECT);complete(UI_ACCOUNT);
+    assert(ui.accounts.page==UI_AC_CARD && ui.accounts.card.count==1);
+    fv_backup_close(&remote);
+    fv_fido_fixture_close(&peer);
 }
 static void test_ui(void) {
     fv_fido_fixture_init(&fixture, (uint16_t[]){1,0,0,0}, 1);
@@ -100,11 +139,15 @@ static void test_ui(void) {
     fv_account_keyboard_poll(&ui,22);
     assert(presses==4 && releases==4 && !ui.accounts.card.value[0]);
     key(UI_BACK);key(UI_SELECT);complete(UI_ACCOUNT);
+    test_transfer();
     key(UI_SELECT);key(UI_UP);key(UI_SELECT);
     assert(ui.accounts.page == UI_AC_DELETE && !ui.cursor);
     accept();complete(UI_ACCOUNT);assert(!ui.accounts.card.count);
-    key(UI_BACK);key(UI_BACK);
+    key(UI_BACK);key(UI_UP);key(UI_SELECT);complete(UI_ACCOUNT);
+    fv_ui_animate(&ui,200);
+    fv_ui_animate(&ui,120200);
     assert(ui.pending && ui.job.op == UI_LOCK);
+    fv_backup_close(&backup);
     fv_fido_fixture_close(&fixture);
 }
 

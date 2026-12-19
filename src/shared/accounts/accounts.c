@@ -1,4 +1,5 @@
 #include "fuse_vault/accounts.h"
+#include "backup_internal.h"
 #include <mbedtls/chachapoly.h>
 #include <mbedtls/md.h>
 #include <mbedtls/platform_util.h>
@@ -49,6 +50,27 @@ static bool valid_catalog(const fv_account_catalog *c) {
         if (!valid_record(&c->records[i]) || duplicate(c, &c->records[i], i)) return false;
     }
     return zero(c->records + c->count, (FV_ACCOUNT_COUNT - c->count) * sizeof(fv_account_record));
+}
+
+/* Merge into scratch only. The caller drops the whole result on any error.
+ * Import never replaces a password or creates a second HOTP counter. */
+fv_account_status fv_accounts_merge(fv_account_catalog *c, const fv_passwords *p) {
+    if (!p->count || p->count > FV_ACCOUNT_COUNT ||
+        !zero(p->records + p->count, (FV_ACCOUNT_COUNT - p->count) * sizeof(fv_account_record)))
+        return FV_ACCOUNT_BAD_BACKUP;
+    for (unsigned i = 0; i < p->count; ++i) {
+        const fv_account_record *r = &p->records[i];
+        if (r->digits || !valid_record(r)) return FV_ACCOUNT_BAD_BACKUP;
+        if (duplicate(c, r, c->count)) {
+            unsigned j = 0;
+            while (j < c->count && memcmp(&c->records[j], r, sizeof(*r))) ++j;
+            if (j == c->count) return FV_ACCOUNT_CONFLICT;
+            continue;
+        }
+        if (c->count == FV_ACCOUNT_COUNT) return FV_ACCOUNT_FULL;
+        c->records[c->count++] = *r;
+    }
+    return FV_ACCOUNT_OK;
 }
 
 static bool authorized(const fv_vault *v, const fv_session_access *access, uint32_t generation,
@@ -205,7 +227,8 @@ static fv_account_status add(const fv_vault_platform *p, const fv_account_reques
 }
 
 void fv_accounts_execute(const fv_vault *v, const fv_session_access *access, uint32_t generation,
-                         const fv_account_request *q, fv_account_reply *out, fv_account_workspace *w) {
+                         const fv_account_request *q, fv_account_reply *out, fv_account_workspace *w,
+                         fv_backup *backup) {
     fv_device_state state;
     fv_account_status status = FV_ACCOUNT_DENIED;
     if (!out || !w) return;
@@ -213,8 +236,18 @@ void fv_accounts_execute(const fv_vault *v, const fv_session_access *access, uin
     memset(w, 0, sizeof(*w));
     fv_account_catalog *c = &w->catalog;
     if (!q || !authorized(v, access, generation, &state)) goto done;
+    bool transfer = q->action >= FV_BACKUP_SEND;
+    if ((transfer && !backup) || (!transfer && backup && backup->phase != FV_BACKUP_CLOSED))
+        goto done;
     status = FV_ACCOUNT_FAILED;
     if (!load(v, &state, w)) goto done;
+    if (transfer) {
+        uint8_t before = c->count;
+        status = fv_backup_step(v, generation, state.accounts_hash, q, out, c, backup);
+        if (status == FV_ACCOUNT_OK && c->count != before && !save(v, &state, w))
+            status = FV_ACCOUNT_FAILED;
+        goto done;
+    }
     unsigned index = q->index;
     bool change = false;
     if (q->action == FV_ACCOUNT_BROWSE) {
@@ -255,7 +288,10 @@ void fv_accounts_execute(const fv_vault *v, const fv_session_access *access, uin
         out->digits = r->digits;
     }
 done:
-    if (status != FV_ACCOUNT_OK) mbedtls_platform_zeroize(out, sizeof(*out));
+    if (status != FV_ACCOUNT_OK && status != FV_ACCOUNT_WAITING) {
+        if (backup) fv_backup_close(backup);
+        mbedtls_platform_zeroize(out, sizeof(*out));
+    }
     out->status = status;
     mbedtls_platform_zeroize(w, sizeof(*w));
 }

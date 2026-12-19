@@ -4,7 +4,7 @@
 #include <string.h>
 /* Never put keys on core 0. This aligned buffer contains at most one I/O batch. */
 static _Alignas(4) uint8_t scratch[FV_USB_IO_BYTES];
-static uint32_t observed_generation;
+static uint32_t observed_generation,observed_medium;
 static uint32_t activity_read,activity_write;
 void fv_usb_storage_take_activity(uint32_t *read_bytes,uint32_t *write_bytes){
     *read_bytes=activity_read;*write_bytes=activity_write;
@@ -18,7 +18,7 @@ static void wipe(void *buffer,uint32_t bytes) {
 static bool command_active,command_write,pending,ready,final_write;
 static uint32_t command_lba,command_left,pending_bytes;
 static uint32_t command_generation;
-static fv_access_mode command_mode;
+static fv_usb_response permission;
 _Static_assert(FV_USB_IO_BYTES>=512 && FV_USB_IO_BYTES<=65024 && FV_USB_IO_BYTES%512==0,
     "USB batch must be whole sectors and fit a 16-bit USB transfer length");
 static fv_usb_response completed;
@@ -27,7 +27,7 @@ static void clear_pipeline(void){
     fv_usb_async_wait();
     fv_usb_response discarded;(void)fv_usb_async_take(&discarded);
     pending=ready=final_write=command_active=false;
-    command_mode=FV_ACCESS_LOCKED;
+    permission=(fv_usb_response){0};
     wipe(scratch,sizeof(scratch));
     if(transport_buffer)wipe(transport_buffer,transport_bytes);
 }
@@ -39,14 +39,16 @@ static bool harvest(void){
     if(pending && fv_usb_async_take(&completed)){
         pending=false;ready=true;
         if(command_write && command_generation==fv_usb_session_generation() && completed.result==FV_BLOCK_OK && completed.unlocked &&
-           completed.generation==command_generation && fv_access_writable(completed.mode))activity_write+=pending_bytes;
+           completed.generation==command_generation && completed.medium==permission.medium &&
+           fv_usb_writable(completed))activity_write+=pending_bytes;
     }
     return ready;
 }
 static bool start_batch(bool write,uint32_t bytes){
     if(command_generation!=fv_usb_session_generation())return false;
     if(!fv_usb_async_submit((fv_usb_request){.op=write?FV_USB_WRITE:FV_USB_READ,
-            .lba=command_lba,.count=bytes/512,.generation=command_generation,.data=scratch}))return false;
+            .lba=command_lba,.count=bytes/512,.generation=command_generation,.data=scratch,
+            .medium=permission.medium}))return false;
     pending_bytes=bytes;pending=true;ready=false;return true;
 }
 static bool valid_lun(uint8_t lun) {
@@ -54,7 +56,7 @@ static bool valid_lun(uint8_t lun) {
     tud_msc_set_sense(lun,SCSI_SENSE_ILLEGAL_REQUEST,0x25,0);return false;
 }
 static bool available(uint8_t lun,fv_usb_response r) {
-    if(!r.unlocked || !r.blocks || !fv_access_files(r.mode)) {
+    if(!r.unlocked || !r.blocks || !fv_usb_readable(r)) {
         tud_msc_set_sense(lun,SCSI_SENSE_NOT_READY,0x3a,0);return false;
     }
     return true;
@@ -75,9 +77,9 @@ void tud_msc_inquiry_cb(uint8_t lun,uint8_t vendor[8],uint8_t product[16],uint8_
 bool tud_msc_test_unit_ready_cb(uint8_t lun) {
     if(!valid_lun(lun))return false;
     fv_usb_response r=fv_usb_rpc((fv_usb_request){.op=FV_USB_STATUS});
-    if(!available(lun,r)){observed_generation=r.generation;return false;}
-    if(observed_generation!=r.generation) {
-        observed_generation=r.generation;
+    if(!available(lun,r)){observed_generation=r.generation;observed_medium=0;return false;}
+    if(observed_generation!=r.generation || observed_medium!=r.medium) {
+        observed_generation=r.generation;observed_medium=r.medium;
         tud_msc_set_sense(lun,SCSI_SENSE_UNIT_ATTENTION,0x28,0);return false;
     }
     return true;
@@ -93,19 +95,19 @@ bool fv_usb_storage_begin(uint8_t lun,bool write,uint32_t lba,uint32_t bytes,uin
     if(block_size!=512 || !bytes || bytes%512){io_error(lun,FV_BLOCK_ERROR_INVALID_ARGUMENT,write);return false;}
     fv_usb_response r=fv_usb_rpc((fv_usb_request){.op=FV_USB_STATUS});
     if(!available(lun,r))return false;
-    if(write && !fv_access_writable(r.mode)){io_error(lun,FV_BLOCK_ERROR_READ_ONLY,true);return false;}
+    if(write && !fv_usb_writable(r)){io_error(lun,FV_BLOCK_ERROR_READ_ONLY,true);return false;}
     if(lba>=r.blocks || bytes/512>r.blocks-lba){io_error(lun,FV_BLOCK_ERROR_OUT_OF_RANGE,write);return false;}
     command_active=true;command_write=write;command_lba=lba;command_left=bytes;
-    command_generation=r.generation;command_mode=r.mode;
+    command_generation=r.generation;permission=r;
     return true;
 }
 bool tud_msc_is_writable_cb(uint8_t lun) {
     /* Called before EVERY USB receive: do not wait for the previous SD write. */
     if(!valid_lun(lun) || fv_usb_session_invalidated())return false;
-    if(command_active && command_write)return fv_access_writable(command_mode) &&
+    if(command_active && command_write)return fv_usb_writable(permission) &&
         command_generation==fv_usb_session_generation();
     fv_usb_response r=fv_usb_rpc((fv_usb_request){.op=FV_USB_STATUS});
-    return available(lun,r) && fv_access_writable(r.mode);
+    return available(lun,r) && fv_usb_writable(r);
 }
 static int32_t transfer(uint8_t lun,uint32_t lba,uint32_t offset,void *buffer,uint32_t bytes,bool write) {
     if(!valid_lun(lun))return -1;
@@ -125,11 +127,12 @@ static int32_t transfer(uint8_t lun,uint32_t lba,uint32_t offset,void *buffer,ui
         return io_error(lun,FV_BLOCK_ERROR_INVALID_ARGUMENT,write);
     if(pending && !harvest())return 0; /* TinyUSB retries; USB IRQs keep running. */
     if(ready && (completed.result!=FV_BLOCK_OK || !completed.unlocked || command_generation!=fv_usb_session_generation() ||
-                  !fv_access_files(completed.mode) || completed.generation!=command_generation ||
-                  (write && !fv_access_writable(completed.mode)))){
+                  !fv_usb_readable(completed) || completed.generation!=command_generation ||
+                  completed.medium!=permission.medium || (write && !fv_usb_writable(completed)))){
         int result=completed.result?completed.result:FV_BLOCK_ERROR_NOT_READY;
         if(completed.result==FV_BLOCK_OK && completed.generation==command_generation &&
-           completed.unlocked && fv_access_files(completed.mode) && write && !fv_access_writable(completed.mode))
+           completed.medium==permission.medium && completed.unlocked && fv_usb_readable(completed) &&
+           write && !fv_usb_writable(completed))
             result=FV_BLOCK_ERROR_READ_ONLY;
         clear_pipeline();return io_error(lun,result,write);
     }

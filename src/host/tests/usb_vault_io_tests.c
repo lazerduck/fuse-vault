@@ -33,6 +33,10 @@ int main(void) {
     assert(fv_usb_vault_io(&vault,&request,(fv_access_mode)99,0)==FV_BLOCK_ERROR_NOT_READY && !calls);
     assert(fv_usb_vault_io(&vault,&request,FV_ACCESS_FULL,1)==FV_BLOCK_ERROR_NOT_READY && !calls);
     request.op=FV_USB_READ;
+    assert(fv_usb_vault_io(&vault,&request,FV_ACCESS_ACCOUNTS,0)==FV_BLOCK_ERROR_NOT_READY && !calls);
+    request.medium=123;
+    assert(fv_usb_vault_io(&vault,&request,FV_ACCESS_FULL,0)==FV_BLOCK_ERROR_NOT_READY && !calls);
+    request.medium=0;
     assert(fv_usb_vault_io(&vault,&request,FV_ACCESS_PASSKEYS_ONLY,0)==FV_BLOCK_ERROR_NOT_READY && !calls);
     writing=false;fail_at=0;next_lba=0;next_data=data;
     assert(fv_usb_vault_io(&vault,&request,FV_ACCESS_FILES_READ_ONLY,0)==FV_BLOCK_OK && calls==1);

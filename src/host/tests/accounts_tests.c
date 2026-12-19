@@ -23,7 +23,7 @@ static int no_entropy(void *ctx, uint8_t *p, size_t n) {
 static void run(fv_account_request q, fv_account_status status) {
     static const fv_account_workspace blank;
     memset(&reply, 0xab, sizeof(reply));
-    fv_accounts_execute(&fixture.vault, &access, 99, &q, &reply, &work);
+    fv_accounts_execute(&fixture.vault, &access, 99, &q, &reply, &work, NULL);
     assert(!memcmp(&work, &blank, sizeof(work)));
     assert(reply.status == status);
     if (status != FV_ACCOUNT_OK || q.action != FV_ACCOUNT_REVEAL)
