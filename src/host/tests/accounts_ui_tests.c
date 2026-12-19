@@ -41,6 +41,7 @@ static void complete(fv_ui_operation op) {
         assert(reply.status == FV_ACCOUNT_OK || reply.status == FV_ACCOUNT_WAITING);
     }
     fv_ui_complete(&ui,(fv_ui_result){.unlocked=true,.mode=access.mode,.generation=access.generation,
+                   .accounts_initialized=fixture.authority.accounts_bank!=0,
                    .status=2,.account=op==UI_ACCOUNT ? &reply : NULL});
     assert(!ui.device.account && !memcmp(&reply,&(fv_account_reply){0},sizeof(reply)));
     assert(!memcmp(&ui.job.account,&(fv_account_request){0},sizeof(ui.job.account)));
@@ -101,6 +102,15 @@ static void test_ui(void) {
     assert(ui.screen == UI_ACCOUNTS && ui.accounts.page == UI_AC_MENU);
     key(UI_SELECT);complete(UI_ACCOUNT);
     assert(!ui.accounts.card.count);key(UI_BACK);
+    /* Declining the compatibility warning leaves a legacy journal untouched. */
+    key(UI_DOWN);key(UI_SELECT);
+    key(UI_SELECT);done_from_first();done_from_first();
+    assert(ui.accounts.page==UI_AC_SAVE);
+    accept();
+    assert(ui.accounts.page==UI_AC_FIRST_SAVE && !ui.cursor);
+    key(UI_SELECT);
+    assert(ui.accounts.page==UI_AC_MENU && !ui.pending && !fixture.writes);
+    assert(!memcmp(&ui.job.account,&(fv_account_request){0},sizeof(ui.job.account)));
     key(UI_DOWN);accept();
     assert(ui.accounts.page == UI_AC_LABEL);
     key(UI_SELECT);done_from_first();
@@ -109,8 +119,10 @@ static void test_ui(void) {
     assert(ui.accounts.page == UI_AC_VALUE);
     key(UI_SELECT);key(UI_RIGHT);key(UI_SELECT);key(UI_LEFT);done_from_first();
     assert(ui.accounts.page == UI_AC_SAVE && !ui.cursor && !strcmp(ui.job.account.value,"ab"));
+    accept();
+    assert(ui.accounts.page == UI_AC_FIRST_SAVE && !ui.pending && !ui.cursor && !fixture.writes);
     accept();complete(UI_ACCOUNT);
-    assert(ui.accounts.card.count==1 && !ui.accounts.card.value[0]);
+    assert(ui.accounts.card.count==1 && !ui.accounts.card.value[0] && ui.device.accounts_initialized);
     reveal();
     assert(!strcmp(ui.accounts.card.value,"ab"));
     key(UI_SELECT);key(UI_SELECT); /* Defaults to Cancel. */
@@ -128,10 +140,12 @@ static void test_ui(void) {
     assert(presses==2 && releases==2 && keys[0]==4 && keys[1]==5 && !shift[0]);
     assert(ui.accounts.page == UI_AC_CARD && !ui.accounts.card.value[0]);
     key(UI_SELECT);accept();assert(ui.accounts.page == UI_AC_TYPE);
+    assert(!ui.keyboard_uk);
+    key(UI_RIGHT);
     accept();
     for (unsigned i=0;i<3;++i) fv_account_keyboard_poll(&ui,i+10);
     assert(presses==3 && releases==3 && keys[2]==4);
-    reveal();key(UI_SELECT);accept();
+    reveal();key(UI_SELECT);assert(ui.keyboard_uk);accept();
     fv_account_keyboard_poll(&ui,20);
     invalid = true;
     fv_account_keyboard_poll(&ui,21);
@@ -151,9 +165,25 @@ static void test_ui(void) {
     fv_fido_fixture_close(&fixture);
 }
 
+static void test_first_import(void) {
+    /* A verified incoming file on an uninitialized store needs the same
+     * warning. Cancel must also withdraw the frozen input. */
+    fv_ui_init(&ui);
+    ui.accounts_enabled=true;
+    fv_account_reply review={.phase=FV_BACKUP_VERIFY_FILE,.revision={33}};
+    ui.job.op=UI_ACCOUNT;
+    fv_ui_complete(&ui,(fv_ui_result){.status=2,.unlocked=true,.mode=FV_ACCESS_ACCOUNTS,
+        .generation=access.generation,.account=&review});
+    accept();
+    assert(ui.accounts.page==UI_AC_FIRST_SAVE && !ui.cursor && !ui.pending &&
+           ui.job.account.action==FV_BACKUP_IMPORT && ui.job.account.revision[0]==33);
+    key(UI_BACK);
+    assert(ui.pending && ui.job.op==UI_ACCOUNT && ui.job.account.action==FV_BACKUP_CANCEL);
+}
+
 static void type_field(const char *s) {
     ui.screen=UI_ACCOUNTS;ui.accounts.page=UI_AC_TYPING;
-    ui.accounts.login=false;ui.accounts.uk=true;
+    ui.accounts.login=false;ui.keyboard_uk=true;
     strcpy(ui.accounts.card.value,s);
 }
 static void test_keyboard(void) {
@@ -178,10 +208,37 @@ static void test_keyboard(void) {
     assert(presses==5 && releases==5 && !ui.accounts.card.value[0]);
     type_field("secret");
     fv_ui_cancel(&ui);
-    assert(!ui.accounts.card.value[0]);
+    assert(!ui.accounts.card.value[0] && !ui.keyboard_uk);
+}
+static void test_printable(void) {
+    ui.device.generation = access.generation;
+    for (unsigned uk = 0; uk < 2; ++uk) {
+        bool used[2][101] = {false};
+        presses = releases = 0;
+        for (unsigned first = 32; first < 127; first += FV_VALUE_MAX) {
+            char value[FV_VALUE_MAX+1] = {0};
+            for (unsigned i=0; i<FV_VALUE_MAX && first+i<127; ++i) value[i]=(char)(first+i);
+            type_field(value);
+            ui.keyboard_uk = uk;
+            for (unsigned i=0; i<2*FV_VALUE_MAX+2; ++i) fv_account_keyboard_poll(&ui,i);
+            assert(ui.accounts.page==UI_AC_CARD && !ui.accounts.card.value[0]);
+        }
+        assert(presses==95 && releases==95);
+        for (unsigned i=0; i<presses; ++i) {
+            assert(keys[i]>=4 && (keys[i]<=39 || (keys[i]>=44 && keys[i]<=56) || keys[i]==100));
+            bool shifted=shift[i]!=0;
+            assert(!used[shifted][keys[i]]);
+            used[shifted][keys[i]]=true;
+        }
+        assert(keys['@'-32]==(uk ? 52 : 31) && shift['@'-32]);
+        assert(keys['"'-32]==(uk ? 31 : 52) && shift['"'-32]);
+        assert(keys['|'-32]==(uk ? 100 : 49) && shift['|'-32]);
+    }
 }
 int main(void) {
     test_ui();
+    test_first_import();
     test_keyboard();
+    test_printable();
     puts("Local entry, approval, display timeout, keyboard isolation and cancellation passed");
 }

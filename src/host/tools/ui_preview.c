@@ -186,6 +186,7 @@ int main(void){
     u.accounts.card.phase=FV_BACKUP_READY;save(&u,"50-backup");
     u.accounts.card.phase=FV_BACKUP_VERIFY_FILE;save(&u,"51-compare-backup");
     u.accounts.card.phase=FV_BACKUP_IMPORTED;u.accounts.card.count=3;save(&u,"52-received");
+    u.accounts.page=UI_AC_FIRST_SAVE;save(&u,"53-first-save");
     fv_ui_fido_begin(&u,false,0,"PRF SIGN IN prf.example");save(&u,"45-prf");
     return 0;
 }

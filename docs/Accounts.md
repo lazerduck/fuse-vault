@@ -10,7 +10,19 @@ point disabled. The USB IDs are development values.
 start with an empty account list. The first successful save uses previously
 reserved bytes in the authenticated internal journal. Older firmware rejects
 those records and may leave the device inaccessible. Do not downgrade after
-saving an account. No re-enrollment or FIDO reset is needed to try this image.
+saving an account. The first save or import requires a separate **Update and
+save** confirmation. Cancelling leaves the journal format unchanged. Deleting
+all the accounts later does not undo this change. No re-enrollment or FIDO
+reset is needed to try this image.
+
+With the Pico SDK and build dependencies in place, use a fresh build directory.
+
+```sh
+cmake -S src/pico/device -B build-accounts -DCMAKE_BUILD_TYPE=Release \
+  -DPICO_SDK_PATH="$PICO_SDK_PATH" -DFV_LOCAL_ACCOUNTS=ON
+cmake --build build-accounts -j4
+python3 src/host/tools/test_usb_profile.py build-accounts/fuse_vault_security.elf --accounts
+```
 
 ## On the device
 
@@ -31,7 +43,8 @@ saving an account. No re-enrollment or FIDO reset is needed to try this image.
    or consumes the next HOTP value. Viewing a code advances the counter even
    if you never type it. The displayed value hides after 20 seconds.
 5. To type, focus the correct field on a trusted host, turn Caps Lock off,
-   choose Type and check the layout (Left/Right for US or UK). Move from
+   choose Type and check the layout (Left/Right for US or UK). The layout
+   defaults to US and stays selected for this unlocked session. Move from
    Cancel to Type now and confirm. Back stops further typing. The host can
    capture everything typed. No Enter, Tab, navigation or automatic form
    submission is sent. A lost connection can leave a partial value in the
@@ -96,6 +109,8 @@ Only the receiving enrollment can open a saved file. Changing that vault's
 unlock credential keeps the key. Losing its enrollment, VMK or necessary
 media can make archived copies useless. This is a way to prepare a second
 device in advance. It cannot recover a lost vault from scratch.
+Destroying the source enrollment does not revoke passwords already sent to
+another vault or invalidate encrypted backups made for that other enrollment.
 
 **Excluded** are HOTP seeds and counters, file contents, unlock credentials,
 passkeys and PRF secrets. Cloning an HOTP seed can cause counter reuse.

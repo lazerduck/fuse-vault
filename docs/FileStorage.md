@@ -11,16 +11,18 @@ We use the physical card as a whole and divide its capacity between several regi
 | Region, in order | Size | Purpose |
 | --- | --- | --- |
 | Headers and reserved space | 8 KiB | Vault configuration and copies of the protected VMK envelope |
-| FIDO2 storage reservation | 1 MiB | The private encrypted FIDO2 store |
+| Private storage reservation | 1 MiB | Encrypted FIDO2 store and space for [local accounts](Accounts.md) |
 | Initialization bitmap | Depends on card capacity | Tracks which regions of sector metadata have been initialized |
 | Sector metadata | Depends on content capacity | HMAC tags and written/unset flags |
 | Encrypted content | Remaining usable capacity | The disk exposed to the computer over USB |
 
-The FIDO2 reservation is the space set aside on the card, not a claim that all of it is available for passkey records. Its internal format and recovery copies take their own space.
+The private reservation includes the FIDO2 journal and its recovery metadata.
+The experimental accounts build uses 16 KiB of former padding at sectors
+2030–2061. Its transfer drive lives entirely in RAM.
 
 The computer only sees the content region as a normal disk while unlocked. The partition table, FAT32 filesystem, directories and files all live inside this encrypted region. The host cannot address the physical card's vault headers, FIDO2 reservation or sector metadata through USB mass storage.
 
-Storage is available only in Full unlock and Read-only files modes. In Passkeys
+The file volume is available only in Full unlock and Read-only files modes. In Passkeys
 only mode the mass-storage interface reports no medium, even though the device
 has the keys needed to use its private FIDO store. Read-only files mode advertises
 the SCSI write-protect bit and rejects host writes with DATA PROTECT / WRITE

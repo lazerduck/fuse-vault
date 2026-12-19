@@ -50,8 +50,9 @@ in RAM, rather than a complete filesystem image. Buffers and derived keys are
 cleared when the FIDO session closes.
 
 The existing 1 MiB reservation contains an 824 KiB filesystem, 55 KiB of sector
-authentication metadata, a 128 KiB redo journal and 17 KiB for control records and
-reserved space. USB geometry is unchanged. The engine supports 512 resident
+authentication metadata, a 128 KiB redo journal, 1 KiB of controls and 16 KiB
+reserved for [local accounts](Accounts.md). File volume geometry is unchanged.
+The engine supports 512 resident
 slots; available bytes and fragmentation can limit unusually large records.
 The desktop journal test fills all 512 slots using distinct sites, 64-byte user
 IDs and 100-character account/display names, then checks reopen, signatures,

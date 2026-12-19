@@ -57,7 +57,7 @@ typedef struct {
     /* Single-use mailbox. Never put a secret into queue storage. */
     fv_account_reply *account;
     uint16_t profile;
-    bool unlocked;
+    bool unlocked, accounts_initialized;
     fv_access_mode mode;
     uint64_t blocks;
     uint32_t attempts, action, auto_lock_seconds;
@@ -95,19 +95,19 @@ typedef enum { UI_FLOW_SETUP, UI_FLOW_UNLOCK, UI_FLOW_POLICY, UI_FLOW_CHANGE } f
 typedef enum {
     UI_AC_MENU, UI_AC_CARD, UI_AC_ACTIONS, UI_AC_LABEL, UI_AC_LOGIN, UI_AC_VALUE,
     UI_AC_SAVE, UI_AC_DELETE, UI_AC_REVEAL, UI_AC_TYPE, UI_AC_TYPING, UI_AC_MESSAGE,
-    UI_AC_TRANSFER
+    UI_AC_TRANSFER, UI_AC_FIRST_SAVE
 } fv_account_page;
 typedef struct {
     fv_account_reply card;
     fv_account_page page;
     unsigned alphabet;
-    bool login, uk, timed;
+    bool login, timed;
     uint32_t started;
 } fv_ui_accounts;
 
 typedef struct {
     fv_ui_screen screen;
-    bool accounts_enabled;
+    bool accounts_enabled, keyboard_uk;
     fv_ui_accounts accounts;
     fv_ui_flow flow;
     /* Last worker response and the next request awaiting adapter pickup. */

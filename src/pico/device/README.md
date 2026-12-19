@@ -6,6 +6,14 @@ and FIDO HID. It enumerates as `Fuse Vault` with provisional USB ID
 `FV_USB_FIDO` builds the MSC-only profile with ID `cafe:4024`. Core 0 services
 USB and core 1 owns crypto, entropy, SD and device authority.
 
+`FV_LOCAL_ACCOUNTS=ON` selects the experimental `cafe:4025` profile with
+a keyboard HID on interface 2. The first save or import changes journal
+compatibility. See [Local accounts](../../../docs/Accounts.md) before testing.
+`FV_REQUIRE_SECURE_BOOT=ON` adds a pre-enrollment boot policy check for
+[signed recovery rehearsals](../../../docs/SignedRecovery.md). Leave it off
+on ordinary development boards. Both options require the physical UI and
+FIDO with the serial console disabled.
+
 `FV_USB_DEBUG_CDC=ON` includes the development serial console and its ASCII
 command dispatcher. This profile retains `cafe:4022`, the product name
 `Fuse Vault SECURITY DEBUG` and CDC interfaces 0 and 1. MSC and FIDO, when

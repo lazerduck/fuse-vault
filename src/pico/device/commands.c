@@ -47,7 +47,10 @@ static fv_vault_platform persistent_platform;
 static int boot_recovery;
 static fv_rp2354_sd_t sd;
 static bool sd_initialized;
-static uint8_t buffer[32768] __attribute__((aligned(4)));
+enum { FORMAT_BYTES = 32768 };
+#if !FV_LOCAL_ACCOUNTS
+static uint8_t buffer[FORMAT_BYTES] __attribute__((aligned(4)));
+#endif
 static bool start_random(void) {
     fv_rp2354_entropy_init(&entropy_source);
     return mbedtls_ctr_drbg_self_test(0)==0 &&
@@ -370,9 +373,20 @@ void fv_usb_storage_execute(const fv_usb_request *request,fv_usb_response *respo
 #endif
 }
 #if FV_DEVICE_UI
+/* Formatting requires a locked session, on the same worker as the RAM
+ * drive. Its scratch space is wiped on every exit and again on publication.
+ * The debug profiles keep their dedicated benchmark buffer. */
+static uint8_t *format_buffer(void) {
+#if FV_LOCAL_ACCOUNTS
+    _Static_assert(sizeof(backup.disk)>=FORMAT_BYTES,"format workspace");
+    return backup.disk;
+#else
+    return buffer;
+#endif
+}
 static int initialize_new_vault(fv_vault *vault,void *context){
     (void)context;
-    if(fv_vault_format_fat32(vault,buffer,sizeof(buffer)))return -1;
+    if(fv_vault_format_fat32(vault,format_buffer(),FORMAT_BYTES))return -1;
 #if FV_USB_FIDO
     if(fv_fido_prepare_new(vault))return -1;
 #endif
@@ -484,8 +498,8 @@ void fv_device_ui_execute(const fv_ui_job *job,fv_ui_result *out) {
         goto done;
     }
     /* Format using the worker's 32 KiB workspace. */
-    persistent_platform.format_scratch=buffer;
-    persistent_platform.format_sectors=sizeof(buffer)/512;
+    persistent_platform.format_scratch=format_buffer();
+    persistent_platform.format_sectors=FORMAT_BYTES/512;
     persistent_platform.format_progress=fv_device_ui_format_progress;
     uint64_t blocks=fv_volume_max_blocks(sd.interface.ops->block_count(&sd.interface));
     if(!blocks){r=FV_VAULT_INVALID;goto done;}
@@ -500,8 +514,14 @@ void fv_device_ui_execute(const fv_ui_job *job,fv_ui_result *out) {
     persistent_platform.initialize_contents=initialize_new_vault;
     if(!r)r=fv_vault_create(&persistent_platform,blocks,job->algorithms,job->count,job->profile,
         FV_ENROLLMENT_ITERATIONS,policy,job->secret,job->length);
-    persistent_platform.initialize_contents=NULL;
  done:
+    if(job->op==UI_CREATE && persistent_platform.format_scratch){
+        mbedtls_platform_zeroize(persistent_platform.format_scratch,FORMAT_BYTES);
+        persistent_platform.format_scratch=NULL;
+        persistent_platform.format_sectors=0;
+        persistent_platform.format_progress=NULL;
+        persistent_platform.initialize_contents=NULL;
+    }
     if(usb_timer_poll() && !r && job->op!=UI_STATUS && job->op!=UI_LOCK)r=FV_VAULT_DENIED;
     memset(out,0,sizeof(*out));out->result=r;
     opened=fv_enrollment_open(&persistent_device);
@@ -545,6 +565,9 @@ void fv_device_ui_execute(const fv_ui_job *job,fv_ui_result *out) {
     out->generation=usb_access.generation;
     out->unlocked=usb_session.unlocked;
     out->mode=usb_mode();
+#if FV_LOCAL_ACCOUNTS
+    out->accounts_initialized=out->mode==FV_ACCESS_ACCOUNTS && state.accounts_bank!=0;
+#endif
     out->blocks=fv_access_files(usb_mode())?usb_session.config.volume.logical_blocks:0;
 }
 #endif

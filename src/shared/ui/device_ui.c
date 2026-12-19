@@ -54,6 +54,7 @@ void fv_ui_init(fv_ui *u) {
 
 void fv_ui_cancel(fv_ui *u) {
     ui_clear_input(u);
+    u->keyboard_uk = false;
     u->cursor = 0;
     /* An accepted worker job must finish; cancellation must not resubmit it. */
     if (u->screen != UI_WAIT || u->pending)
@@ -68,6 +69,8 @@ void fv_ui_complete(fv_ui *u, fv_ui_result result) {
         result.unlocked = false;
         result.mode = FV_ACCESS_LOCKED;
     }
+    if (result.mode != FV_ACCESS_ACCOUNTS || u->device.mode != FV_ACCESS_ACCOUNTS ||
+        result.generation != u->device.generation) u->keyboard_uk = false;
     if (!result.unlocked || !u->device.unlocked || result.mode != u->device.mode) {
         memset(u->read_history, 0, sizeof(u->read_history));
         memset(u->write_history, 0, sizeof(u->write_history));

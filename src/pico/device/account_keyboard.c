@@ -75,7 +75,7 @@ void fv_account_keyboard_poll(fv_ui *u, uint32_t now) {
         fv_ui_typing_done(u, true);
         return;
     }
-    if (!keycode(field[position], u->accounts.uk, &modifier, &keys[0])) {
+    if (!keycode(field[position], u->keyboard_uk, &modifier, &keys[0])) {
         active = false;
         fv_ui_typing_done(u, false);
         return;

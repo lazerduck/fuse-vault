@@ -54,6 +54,13 @@ static const ui_menu_item items[] = {
 static const ui_menu main_menu = {items, sizeof(items)/sizeof(items[0]), 15, 10, 10, 1, 5};
 
 static void submit(fv_ui *u) {
+    fv_account_action action = u->job.account.action;
+    bool saving = action == FV_ACCOUNT_ADD_PASSWORD || action == FV_ACCOUNT_GENERATE ||
+                  action == FV_ACCOUNT_ADD_HOTP || action == FV_BACKUP_IMPORT;
+    if (saving && !u->device.accounts_initialized && u->accounts.page != UI_AC_FIRST_SAVE) {
+        page(u, UI_AC_FIRST_SAVE);
+        return;
+    }
     u->job.generation = u->device.generation;
     ui_submit(u, UI_ACCOUNT);
 }
@@ -88,8 +95,9 @@ void fv_ui_typing_done(fv_ui *u, bool success) {
 
 void ui_accounts_tick(fv_ui *u, uint32_t now) {
     fv_ui_accounts *a = &u->accounts;
-    bool entering = a->page == UI_AC_VALUE || a->page == UI_AC_SAVE;
-    bool transferring = a->page == UI_AC_TRANSFER;
+    bool entering = a->page == UI_AC_VALUE || a->page == UI_AC_SAVE || a->page == UI_AC_FIRST_SAVE;
+    bool transferring = a->page == UI_AC_TRANSFER ||
+                        (a->page == UI_AC_FIRST_SAVE && u->job.account.action == FV_BACKUP_IMPORT);
     if (!entering && !transferring && a->page != UI_AC_REVEAL && a->page != UI_AC_TYPE && a->page != UI_AC_TYPING) return;
     if (!a->timed) {
         a->started = now;
@@ -193,7 +201,8 @@ static void account_key(fv_ui *u, fv_ui_key key) {
         ui_submit(u, UI_LOCK);
         return;
     }
-    if (u->accounts.page == UI_AC_VALUE || u->accounts.page == UI_AC_SAVE || u->accounts.page == UI_AC_TRANSFER)
+    if (u->accounts.page == UI_AC_VALUE || u->accounts.page == UI_AC_SAVE ||
+        u->accounts.page == UI_AC_FIRST_SAVE || u->accounts.page == UI_AC_TRANSFER)
         u->accounts.timed = false;
     fv_account_reply *r = &u->accounts.card;
     switch (u->accounts.page) {
@@ -214,6 +223,9 @@ static void account_key(fv_ui *u, fv_ui_key key) {
     case UI_AC_ACTIONS: actions(u, key); break;
     case UI_AC_LABEL: case UI_AC_LOGIN: case UI_AC_VALUE: edit(u, key); break;
     case UI_AC_SAVE: ui_confirmation_key(u, key, submit, menu); break;
+    case UI_AC_FIRST_SAVE:
+        ui_confirmation_key(u, key, submit, u->job.account.action == FV_BACKUP_IMPORT ? cancel_transfer : menu);
+        break;
     case UI_AC_DELETE: ui_confirmation_key(u, key, remove_selected, card); break;
     case UI_AC_REVEAL:
         if (key == UI_BACK) card(u);
@@ -223,7 +235,7 @@ static void account_key(fv_ui *u, fv_ui_key key) {
         }
         break;
     case UI_AC_TYPE:
-        if (key == UI_LEFT || key == UI_RIGHT) u->accounts.uk = !u->accounts.uk;
+        if (key == UI_LEFT || key == UI_RIGHT) u->keyboard_uk = !u->keyboard_uk;
         else ui_confirmation_key(u, key, type, card);
         break;
     case UI_AC_TYPING:
@@ -378,6 +390,13 @@ static void render(fv_ui *u) {
         ui_draw_footer(u, "\005 BACK", "\006 SELECT");
         break;
     case UI_AC_LABEL: case UI_AC_LOGIN: case UI_AC_VALUE: render_editor(u); break;
+    case UI_AC_FIRST_SAVE:
+        ui_draw_header(u, "FIRST ACCOUNT SAVE", NULL);
+        ui_draw_text_at(u, 4, 16, "CHANGES VAULT FORMAT", 1, UI_COLOUR_WARNING);
+        ui_draw_text_at(u, 4, 26, "OLDER FIRMWARE CANNOT", 1, UI_COLOUR_TEXT);
+        ui_draw_text_at(u, 4, 36, "OPEN THIS VAULT", 1, UI_COLOUR_TEXT);
+        ui_draw_danger_choices(u, "UPDATE AND SAVE");
+        break;
     case UI_AC_SAVE:
         ui_draw_header(u, q->action == FV_ACCOUNT_GENERATE ? "GENERATE 24 CHARACTERS?" :
                           q->digits ? "SAVE HOTP / COUNTER 0?" : "SAVE PASSWORD?", NULL);
@@ -402,7 +421,7 @@ static void render(fv_ui *u) {
         ui_draw_header(u, u->accounts.login ? "TYPE LOGIN?" : r->digits ? "TYPE CODE?" : "TYPE PASSWORD?", NULL);
         ui_draw_text_at(u, 4, 16, "HOST CAN RECORD THIS", 1, UI_COLOUR_WARNING);
         ui_draw_text_at(u, 4, 26, "CHECK FOCUS / CAPS OFF", 1, UI_COLOUR_TEXT);
-        ui_draw_text_at(u, 4, 36, u->accounts.uk ? "\003\001 UK KEYBOARD" : "\003\001 US KEYBOARD", 1, UI_COLOUR_ACCENT);
+        ui_draw_text_at(u, 4, 36, u->keyboard_uk ? "\003\001 UK KEYBOARD" : "\003\001 US KEYBOARD", 1, UI_COLOUR_ACCENT);
         ui_draw_confirm_choices(u, "TYPE NOW");
         break;
     case UI_AC_TYPING:
