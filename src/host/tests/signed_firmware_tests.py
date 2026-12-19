@@ -24,6 +24,24 @@ def write_key(root, name):
 
 
 class Recovery(unittest.TestCase):
+    def test_signing_preconditions(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            sk, pk = write_key(root, "test")
+            out = root / "rejected.uf2"
+            with self.assertRaisesRegex(ValueError, "product ID"):
+                fw.sign(args.picotool, args.elf, sk, pk, "1.2", out, not args.accounts)
+            if args.unguarded:
+                with self.assertRaisesRegex(ValueError, "FV_REQUIRE_SECURE_BOOT"):
+                    fw.sign(args.picotool, args.unguarded, sk, pk, "1.2", out, args.accounts)
+            for version in ("0.0", "9", "1.2.3", "65536.1", "-1.2", "1.02"):
+                with self.assertRaises(ValueError):
+                    fw.sign(args.picotool, args.elf, sk, pk, version, out, args.accounts)
+            sk.chmod(0o644)
+            with self.assertRaisesRegex(ValueError, "owner-only"):
+                fw.sign(args.picotool, args.elf, sk, pk, "1.2", out, args.accounts)
+            self.assertFalse(out.exists())
+
     def test_rehearsal(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -62,5 +80,6 @@ if __name__ == "__main__":
     parser.add_argument("elf", type=Path)
     parser.add_argument("--picotool", default="picotool")
     parser.add_argument("--accounts", action="store_true")
+    parser.add_argument("--unguarded", type=Path, help="development ELF with the same USB profile")
     args = parser.parse_args()
     unittest.main(argv=[sys.argv[0]])

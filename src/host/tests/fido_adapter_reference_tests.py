@@ -129,16 +129,17 @@ try:
     c.get_assertion(surviving, h, options={'uv': True})
     assert d.exchange('scope') == '1 1 1'
 
-    # A file-only session denies every private command before parsing, prompting,
-    # secret checking or opening the FIDO filesystem. Public GetInfo remains usable.
-    d.control('mode 3')
-    before = d.exchange('effects')
-    c.get_info()
-    for command in (1, 2, 6, 7, 8, 10, 11, 12, 13, 0xff):
-        assert d.call(CTAPHID.CBOR, bytes([command])) == b'\x27'
-        assert d.exchange('scope') == '3 1 0'
-    d.control('local-readonly-check')
-    assert d.exchange('effects') == before
+    # Local accounts and read-only files both deny private FIDO commands before
+    # parsing, prompting, charging attempts or opening the FIDO filesystem.
+    for mode in (4, 3):
+        d.control(f'mode {mode}')
+        before = d.exchange('effects')
+        c.get_info()
+        for command in (1, 2, 6, 7, 8, 10, 11, 12, 13, 0xff):
+            assert d.call(CTAPHID.CBOR, bytes([command])) == b'\x27'
+            assert d.exchange('scope') == f'{mode} 1 0'
+        d.control('local-nonfido-check')
+        assert d.exchange('effects') == before
     for timing in ('cancel-early', 'cancel-late'):
         d.control(timing)
         assert d.call(CTAPHID.CBOR, b'\x01') == b'\x2d'

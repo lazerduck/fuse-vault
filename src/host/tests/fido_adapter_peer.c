@@ -145,8 +145,9 @@ int main(void){
         }
         else if(!strcmp(line,"timeout-locks\n")){printf("%u\n",timeout_locks);}
         else if(!strcmp(line,"effects\n")){printf("%u %u %u %u %u %u %u\n",fixture.reads,fixture.writes,fixture.syncs,approvals,verifications,fixture.authority.attempts,wake_events);}
-        else if(!strcmp(line,"local-readonly-check\n")){
-            assert(access_mode==FV_ACCESS_FILES_READ_ONLY && fixture.vault.unlocked && !engine_open);
+        else if(!strcmp(line,"local-nonfido-check\n")){
+            assert((access_mode==FV_ACCESS_FILES_READ_ONLY || access_mode==FV_ACCESS_ACCOUNTS) &&
+                   fixture.vault.unlocked && !engine_open);
             uint16_t index=0,count=0;fv_passkey_t entry={0};
             assert(fv_fido_policy_get()==0 && fv_fido_policy_set(0)!=0);
             assert(fv_fido_manage(false,&index,&count,&entry)!=0 && fv_fido_manage(true,&index,&count,&entry)!=0);

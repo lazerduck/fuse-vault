@@ -39,7 +39,7 @@ jobs:
       - name: Install build and test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build libssl-dev \
+          sudo apt-get install -y --no-install-recommends cmake ninja-build libssl-dev dosfstools \
             gcc-arm-none-eabi=15:13.2.rel1-2 binutils-arm-none-eabi=2.42-1ubuntu1+23 \
             libnewlib-arm-none-eabi=4.4.0.20231231-2 libstdc++-arm-none-eabi-newlib=15:13.2.rel1-2+26 \
             'python3-fido2=1.1.2-*' 'python3-cryptography=41.0.7-*'
@@ -64,18 +64,22 @@ jobs:
           /usr/bin/ctest --test-dir build-fido -j4 --no-tests=error --output-on-failure \
             --output-junit "$GITHUB_WORKSPACE/build-evidence/fido-sanitizers.xml"
 
-      - name: Build and inspect product, bench and local accounts USB profiles
+      - name: Build and inspect USB profiles and rehearse signed recovery
         run: |
-          for profile in product bench accounts; do
+          for profile in product bench accounts guarded; do
             accounts=OFF
+            guard=OFF
             cdc=OFF
             profile_args=()
             if [[ "$profile" == bench ]]; then
               cdc=ON
               profile_args+=(--debug-cdc --debug-screen)
-            elif [[ "$profile" == accounts ]]; then
+            elif [[ "$profile" == accounts || "$profile" == guarded ]]; then
               accounts=ON
               profile_args+=(--accounts)
+            fi
+            if [[ "$profile" == guarded ]]; then
+              guard=ON
             fi
             build_dir="build-$profile"
             /usr/bin/cmake -S src/pico/device -B "$build_dir" -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -84,6 +88,7 @@ jobs:
               -DPICOTOOL_FORCE_FETCH_FROM_GIT=ON -DPICOTOOL_GIT_BRANCH="$PICOTOOL_REVISION" \
               -DFV_DEVICE_UI=ON -DFV_TFT_DISPLAY=ON -DFV_USB_MSC=ON -DFV_USB_FIDO=ON \
               -DFV_USB_IO_BYTES=32768 -DFV_USB_DEBUG_CDC="$cdc" -DFV_LOCAL_ACCOUNTS="$accounts" \
+              -DFV_REQUIRE_SECURE_BOOT="$guard" \
               -DFV_DEBUG_SCREEN="$cdc" -DFV_DEBUG_BUTTONS=OFF -DFV_DEBUG_SESSION=OFF \
               -DFV_DEBUG_ENROLLMENT=OFF -DFV_DEBUG_STARTUP=OFF -DFV_DEBUG_BOOT_TRACE=OFF \
               -DFV_DEBUG_OTP_INSPECT=OFF
@@ -91,6 +96,10 @@ jobs:
             /usr/bin/python3 src/host/tools/test_usb_profile.py \
               "$build_dir/fuse_vault_security.elf" "${profile_args[@]}"
           done
+          /usr/bin/python3 src/host/tests/signed_firmware_tests.py \
+            build-guarded/fuse_vault_security.elf --accounts \
+            --unguarded build-accounts/fuse_vault_security.elf \
+            --picotool "$GITHUB_WORKSPACE/build-tools/picotool/picotool"
 
       - name: Archive bench firmware
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
