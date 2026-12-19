@@ -89,6 +89,10 @@ For a fixed-release pilot, flash and verify the candidate, then seal the unit du
 
 If field updates are selected, retain a protected signing key and design an explicit update path. Verify the signature and version before execution, recover from a power cut, and preserve the enrollment and attempt journal across the update. The product USB console flag is independent of either firmware policy.
 
+This branch includes an optional startup guard and an [offline signed-image
+and recovery rehearsal](SignedRecovery.md). It leaves the development-board
+policy unchanged. Manufacturing and physical repair are still unqualified.
+
 ### Reviewing a pilot candidate
 
 Record the source revision and candidate UF2 digest. For each review below, record the reviewer, evidence and any unresolved finding against that same revision.

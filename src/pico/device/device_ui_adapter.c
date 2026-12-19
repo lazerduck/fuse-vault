@@ -19,6 +19,18 @@
 #include <stdio.h>
 #include <string.h>
 static fv_ui ui;
+#if FV_REQUIRE_SECURE_BOOT
+#include "drawing.h"
+void fv_device_ui_boot_refused(void) {
+    fv_tft_init();
+    fv_tft_set_sleep(UINT16_MAX, false);
+    ui_draw_header(&ui, "STARTUP REFUSED", NULL);
+    ui_draw_text_at(&ui, 4, 21, "BOOT POLICY NOT MET", 1, UI_COLOUR_WARNING);
+    ui_draw_text_at(&ui, 4, 35, "VAULT REMAINS LOCKED", 1, UI_COLOUR_TEXT);
+    ui_draw_footer(&ui, "DISCONNECT DEVICE", NULL);
+    for (;;) fv_tft_poll(ui.framebuffer);
+}
+#endif
 static fv_ui_job mailbox;
 atomic_bool fv_ui_maintenance;
 static atomic_bool disconnected;

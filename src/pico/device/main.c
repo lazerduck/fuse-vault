@@ -1,4 +1,5 @@
 #include "bringup.h"
+#include "boot_policy.h"
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
 #include "pico/flash.h"
@@ -33,6 +34,9 @@ int main(void) {
     for(unsigned i=0;i<4;i++){gpio_init(inputs[i]);gpio_set_dir(inputs[i],GPIO_IN);gpio_disable_pulls(inputs[i]);}
     gpio_init(18);gpio_put(18,1);gpio_set_dir(18,GPIO_OUT);
 #if FV_DEVICE_UI
+#if FV_REQUIRE_SECURE_BOOT
+    fv_require_secure_boot();
+#endif
     queue_init(&ui_responses,sizeof(fv_ui_result),1);
     fv_device_ui_init();
 #endif

@@ -29,4 +29,5 @@ The software is written in C with the Pico SDK and controls and coordinates the 
 - [Experimental local passwords, HOTP and keyboard](docs/Accounts.md)
 - [The unlocked session](docs/Session.md)
 - [Randomness](docs/Randomness.md)
+- [Signed firmware and offline recovery rehearsal](docs/SignedRecovery.md)
 - [Planned improvements](docs/Improvements.md)

@@ -176,3 +176,8 @@ target_include_directories(usb_mux_tests PRIVATE tests/mux_stubs
 target_compile_definitions(usb_mux_tests PRIVATE FV_USB_MSC=1 FV_DEVICE_UI=1)
 target_compile_options(usb_mux_tests PRIVATE -Wall -Wextra -Werror)
 add_test(NAME usb_mux COMMAND usb_mux_tests)
+
+add_executable(boot_policy_tests tests/boot_policy_tests.c)
+target_include_directories(boot_policy_tests PRIVATE ${FV_PICO}/device)
+target_compile_options(boot_policy_tests PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+add_test(NAME boot_policy COMMAND boot_policy_tests)
