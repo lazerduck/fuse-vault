@@ -6,6 +6,11 @@ image enumerates as CAFe:4025 with mass storage, FIDO and a separate non-boot
 keyboard HID interface. Default builds leave the keyboard and account entry
 point disabled. The USB IDs are development values.
 
+To test on an enrolled board without saving accounts to that vault, use the
+[RAM-only USB test image](HardwareBench.md#test-accounts-in-ram). It runs
+the menus against two disposable enrollments and sends key reports to a test
+reader. The ordinary accounts image below uses persistent storage.
+
 **Before testing** use a spare board and disposable accounts. Existing vaults
 start with an empty account list. The first successful save uses previously
 reserved bytes in the authenticated internal journal. Older firmware rejects
@@ -95,8 +100,9 @@ being flushed, finish the copy and retry Check. Use the device buttons to
 close a drive. Eject, disconnect, suspend and lock interrupt the transfer.
 The transfer screen locks after two minutes without a button press or at
 the vault idle timeout, whichever comes first. USB traffic cannot keep it
-open. Operating systems may cache writes or add extra hidden files. These
-64 KiB FAT12 drives still need testing on real hosts.
+open. Operating systems may cache writes or add extra hidden files. The
+64 KiB FAT12 drives have been exercised with Linux and UDisks on a physical
+board. Other hosts and two simultaneous physical devices still need testing.
 
 All passwords, labels and logins move together. Exact duplicates are skipped.
 A different password for the same label and login, insufficient space, or
@@ -139,8 +145,9 @@ The device withdraws input media before approval. Each display shows the
 first 128 bits of SHA-256 of the respective complete file. Approval is bound
 to the full digest, session generation and catalog revision. The suite uses
 the [RFC test vector](https://www.rfc-editor.org/rfc/rfc9180.html#appendix-A.2.1)
-and mounts the firmware's FAT12 output with FatFs. Hardware validation and
-independent review are outstanding.
+and mounts the firmware's FAT12 output with FatFs. The board test uses RAM
+for both enrollments. Physical storage durability and independent review
+are outstanding.
 
 ## Persistence and limits
 

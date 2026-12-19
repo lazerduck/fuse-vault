@@ -15,6 +15,9 @@
 #include "ram_debug.h"
 #include "startup.h"
 #endif
+#if FV_ACCOUNT_BENCH
+#include "drawing.h"
+#endif
 #include "pico/stdlib.h"
 #include <stdio.h>
 #include <string.h>
@@ -112,8 +115,8 @@ void fv_device_ui_poll(void) {
     bool repeat_wheels = (ui.screen == UI_SECRET || ui.screen == UI_CONFIRM) &&
                          ui.job.profile == 3 && !ui.fido_done;
     fv_ui_key key = fv_pico_buttons_poll(ui.fido_generation, repeat_wheels);
-#if FV_DEBUG_BUTTONS
-    key = 0; /* Dedicated diagnostic image: test presses never navigate/approve. */
+#if FV_DEBUG_BUTTONS || FV_ACCOUNT_BENCH
+    key = 0; /* No local credentials on remotely controlled RAM fixtures. */
 #endif
     /* Only physical button events renew idle time; host discovery does not. */
     if (key) {
@@ -185,11 +188,29 @@ void fv_device_ui_poll(void) {
      * screen lit cannot renew or authorize the worker-owned vault session. */
     fv_tft_set_sleep(ui.device.screen_sleep_seconds,
                      ui.device.unlocked && !fv_usb_session_invalidated());
+#if FV_ACCOUNT_BENCH
+    if (ui.screen == UI_HOME && !ui.flipped) {
+        for (unsigned y=0; y<11; ++y) memset(ui.framebuffer+y*160,0,100);
+        ui_draw_text_at(&ui,4,2,"RAM TEST ONLY",1,UI_COLOUR_WARNING);
+    }
+#endif
     fv_tft_poll(ui.framebuffer);
 #endif
 }
 #if FV_USB_DEBUG_CDC
 bool fv_device_ui_command(const char *command, char *out, size_t size) {
+#if FV_ACCOUNT_BENCH
+    if (!strcmp(command,"RAMUI")) {
+        const fv_account_reply *c = &ui.accounts.card;
+        snprintf(out,size,"{\"ok\":true,\"command\":\"ram_ui\",\"page\":%u,\"phase\":%u,\"status\":%u,"
+                 "\"count\":%u,\"index\":%u,\"digits\":%u,\"uk\":%u,\"value_length\":%u,"
+                 "\"initialized\":%u,\"error\":%d}\n",
+                 (unsigned)ui.accounts.page,(unsigned)c->phase,(unsigned)c->status,
+                 c->count,c->index,c->digits,ui.keyboard_uk,(unsigned)strlen(c->value),
+                 ui.device.accounts_initialized,ui.error);
+        return true;
+    }
+#endif
 #if FV_DEBUG_BUTTONS
     if (!strcmp(command, "BUTTONS")) {
         fv_button_diagnostics d = fv_pico_buttons_diagnostics();

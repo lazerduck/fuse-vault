@@ -3,8 +3,9 @@
 #include "pico/time.h"
 #include <string.h>
 /* Development configuration based on RP2350 datasheet 12.12: chain 0, sample
- * period 100 clocks, built-in VN/CRNGT/autocorrelation enabled. Must characterize
+ * period 400 clocks, built-in VN/CRNGT/autocorrelation enabled. Must characterize
  * on the actual board before qualifying as the production entropy source. */
+enum { FV_TRNG_SAMPLE_CLOCKS = 400u };
 void fv_rp2354_entropy_init(fv_rp2354_entropy *e) {
     memset(e,0,sizeof(*e));
     trng_hw->rnd_source_enable=0;
@@ -12,7 +13,7 @@ void fv_rp2354_entropy_init(fv_rp2354_entropy *e) {
     (void)trng_hw->trng_sw_reset;(void)trng_hw->trng_sw_reset;
     trng_hw->rng_imr=15;
     trng_hw->trng_config=0;
-    trng_hw->sample_cnt1=100;
+    trng_hw->sample_cnt1=FV_TRNG_SAMPLE_CLOCKS;
     trng_hw->trng_debug_control=0;
     trng_hw->rng_debug_en_input=0;
     trng_hw->rng_icr=15;
@@ -24,7 +25,7 @@ int fv_rp2354_entropy_block(void *context,uint8_t out[24]) {
     /* Detect accidental interference from another driver, fail rather than
      * silently accepting an untested configuration/bypassed health checks. */
     if(trng_hw->trng_debug_control || trng_hw->rng_debug_en_input ||
-       trng_hw->sample_cnt1!=100 || trng_hw->trng_config!=0)goto done;
+       trng_hw->sample_cnt1!=FV_TRNG_SAMPLE_CLOCKS || trng_hw->trng_config!=0)goto done;
     trng_hw->rng_icr=1;
     trng_hw->rnd_source_enable=1;
     for(;;) {

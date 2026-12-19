@@ -3,7 +3,12 @@
 #include "fuse_vault/vault.h"
 #include "fuse_vault/fido_engine.h"
 #define FV_FIDO_REGION_BASE 16u
+#if FV_ACCOUNT_BENCH
+/* The isolated RAM board fixture cannot hold the normal 824 KiB volume. */
+#define FV_FIDO_DISK_BYTES (32u*1024u)
+#else
 #define FV_FIDO_DISK_BYTES (824u*1024u)
+#endif
 #define FV_FIDO_JOURNAL_ENTRIES 128u
 /* Former padding between the redo journal and the two control records. */
 #define FV_ACCOUNTS_BASE (FV_FIDO_REGION_BASE + 2014u)

@@ -66,14 +66,26 @@ jobs:
 
       - name: Build and inspect USB profiles and rehearse signed recovery
         run: |
-          for profile in product bench accounts guarded; do
+          for profile in product bench accounts guarded account-test; do
             accounts=OFF
             guard=OFF
             cdc=OFF
+            ram_test=OFF
+            ciphers_ram=ON
+            buffer=32768
+            image=fuse_vault_security
             profile_args=()
             if [[ "$profile" == bench ]]; then
               cdc=ON
               profile_args+=(--debug-cdc --debug-screen)
+            elif [[ "$profile" == account-test ]]; then
+              accounts=ON
+              cdc=ON
+              ram_test=ON
+              ciphers_ram=OFF
+              buffer=2048
+              image=fuse_vault_ram_test
+              profile_args+=(--account-bench)
             elif [[ "$profile" == accounts || "$profile" == guarded ]]; then
               accounts=ON
               profile_args+=(--accounts)
@@ -87,19 +99,28 @@ jobs:
               -DPICOTOOL_FETCH_FROM_GIT_PATH="$GITHUB_WORKSPACE/build-tools" \
               -DPICOTOOL_FORCE_FETCH_FROM_GIT=ON -DPICOTOOL_GIT_BRANCH="$PICOTOOL_REVISION" \
               -DFV_DEVICE_UI=ON -DFV_TFT_DISPLAY=ON -DFV_USB_MSC=ON -DFV_USB_FIDO=ON \
-              -DFV_USB_IO_BYTES=32768 -DFV_USB_DEBUG_CDC="$cdc" -DFV_LOCAL_ACCOUNTS="$accounts" \
+              -DFV_USB_IO_BYTES="$buffer" -DFV_USB_DEBUG_CDC="$cdc" -DFV_LOCAL_ACCOUNTS="$accounts" \
+              -DFV_ACCOUNT_BENCH="$ram_test" -DFV_CIPHERS_RAM="$ciphers_ram" \
               -DFV_REQUIRE_SECURE_BOOT="$guard" \
               -DFV_DEBUG_SCREEN="$cdc" -DFV_DEBUG_BUTTONS=OFF -DFV_DEBUG_SESSION=OFF \
               -DFV_DEBUG_ENROLLMENT=OFF -DFV_DEBUG_STARTUP=OFF -DFV_DEBUG_BOOT_TRACE=OFF \
               -DFV_DEBUG_OTP_INSPECT=OFF
             /usr/bin/cmake --build "$build_dir"
             /usr/bin/python3 src/host/tools/test_usb_profile.py \
-              "$build_dir/fuse_vault_security.elf" "${profile_args[@]}"
+              "$build_dir/$image.elf" "${profile_args[@]}"
           done
           /usr/bin/python3 src/host/tests/signed_firmware_tests.py \
             build-guarded/fuse_vault_security.elf --accounts \
             --unguarded build-accounts/fuse_vault_security.elf \
             --picotool "$GITHUB_WORKSPACE/build-tools/picotool/picotool"
+
+      - name: Build the standalone read-only board check
+        run: |
+          /usr/bin/cmake -S src/pico/board_check -B build-board-check -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DPICO_SDK_PATH="$PICO_SDK_PATH" -DPICO_BOARD=fuse_vault -DPICO_PLATFORM=rp2350-arm-s \
+            -DPICOTOOL_FETCH_FROM_GIT_PATH="$GITHUB_WORKSPACE/build-tools" \
+            -DPICOTOOL_FORCE_FETCH_FROM_GIT=ON -DPICOTOOL_GIT_BRANCH="$PICOTOOL_REVISION"
+          /usr/bin/cmake --build build-board-check
 
       - name: Archive bench firmware
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

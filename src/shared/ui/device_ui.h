@@ -20,6 +20,8 @@ typedef uint8_t fv_ui_colour;
 #define UI_COLOUR_ERROR 0xe0u
 #define FV_UI_SECRET_MAX 64
 #define FV_UI_HISTORY_SAMPLES 60u
+/* Keep failures of the random source distinct from media I/O (-3). */
+enum { FV_UI_RANDOM_FAILED = -7 };
 /* Stable profile-2 mapping: up=1, down=2, left=3, right=4. Select submits. */
 typedef enum { UI_UP = 1, UI_DOWN, UI_LEFT, UI_RIGHT, UI_SELECT, UI_BACK } fv_ui_key;
 typedef enum {

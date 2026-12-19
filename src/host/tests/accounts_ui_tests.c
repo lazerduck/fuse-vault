@@ -1,4 +1,5 @@
 #include "account_keyboard.h"
+#include "drawing.h"
 #include "fido_test_platform.h"
 #include "fuse_vault/accounts.h"
 #include "tusb.h"
@@ -235,10 +236,29 @@ static void test_printable(void) {
         assert(keys['|'-32]==(uk ? 100 : 49) && shift['|'-32]);
     }
 }
+static void test_account_errors(void) {
+    const int errors[] = {FV_UI_RANDOM_FAILED, FV_VAULT_IO};
+    const char *reasons[] = {"RANDOM SOURCE ERROR", "STORAGE ERROR"};
+    const char *actions[] = {"RETURN TO CHECK STATUS", "VAULT LOCKED"};
+    for (unsigned i=0; i<2; ++i) {
+        fv_ui expected = {0};
+        fv_ui_init(&ui);
+        ui.job.op = UI_ACCOUNT;
+        fv_ui_complete(&ui, (fv_ui_result){.result=errors[i]});
+        assert(ui.screen == UI_ERROR && !ui.device.unlocked);
+        ui_draw_text_at(&expected,4,21,reasons[i],1,UI_COLOUR_WARNING);
+        ui_draw_text_at(&expected,4,37,actions[i],1,UI_COLOUR_TEXT);
+        assert(!memcmp(ui.framebuffer+21*FV_SCREEN_WIDTH,expected.framebuffer+21*FV_SCREEN_WIDTH,
+                       24*FV_SCREEN_WIDTH));
+        key(UI_BACK);
+        assert(ui.pending && ui.job.op == UI_STATUS);
+    }
+}
 int main(void) {
     test_ui();
     test_first_import();
     test_keyboard();
     test_printable();
+    test_account_errors();
     puts("Local entry, approval, display timeout, keyboard isolation and cancellation passed");
 }
